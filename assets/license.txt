@@ -1,0 +1,33 @@
+MAKERS MARKET DASHBOARD
+End User License Agreement
+Copyright © 2026 StarFighter Studio. All rights reserved.
+
+PLEASE READ THIS LICENSE AGREEMENT CAREFULLY BEFORE INSTALLING OR USING THIS SOFTWARE.
+
+By installing or using Makers Market Dashboard ("the Software"), you agree to be bound by the terms of this agreement.
+
+1. LICENSE GRANT
+StarFighter Studio grants you a personal, non-exclusive, non-transferable license to install and use the Software on Windows devices that you own or control.
+
+2. RESTRICTIONS
+You may not: copy, modify, or distribute the Software; reverse engineer or decompile the Software; rent, lease, or lend the Software; use the Software for any unlawful purpose.
+
+3. ETSY INTEGRATION
+The Software connects to the Etsy API using credentials you provide. Your Etsy API key and OAuth tokens are stored locally on your device only. StarFighter Studio does not receive or store your Etsy credentials or shop data.
+
+4. GOOGLE TRENDS DATA
+Trend data is fetched from Google Trends anonymously. This feature is provided as-is and may be subject to availability limitations imposed by Google.
+
+5. DISCLAIMER OF WARRANTIES
+THE SOFTWARE IS PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND. STARFIGHTER STUDIO DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED.
+
+6. LIMITATION OF LIABILITY
+IN NO EVENT SHALL STARFIGHTER STUDIO BE LIABLE FOR ANY INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES ARISING FROM YOUR USE OF THE SOFTWARE.
+
+7. PRIVACY
+The Software does not transmit personal data to StarFighter Studio. All settings and data are stored locally on your device. See our Privacy Policy at: https://starfighterstudio.com/privacy
+
+8. TERMINATION
+This license is effective until terminated. It terminates automatically if you fail to comply with any term of this agreement.
+
+For support: support@starfighterstudio.com

@@ -1,0 +1,95 @@
+{
+  "name": "makers-market-dashboard",
+  "version": "1.0.0",
+  "description": "Market intelligence dashboard for 3D print sellers. Google Trends, Etsy integration, inventory and printer management.",
+  "main": "src/main.js",
+  "author": {
+    "name": "StarFighter Studio",
+    "email": "support@starfighterstudio.com",
+    "url": "https://starfighterstudio.com"
+  },
+  "scripts": {
+    "start":          "electron .",
+    "build":          "electron-builder --win nsis",
+    "build:store":    "electron-builder --win appx",
+    "build:both":     "electron-builder --win nsis appx",
+    "build:portable": "electron-builder --win portable",
+    "pack":           "electron-builder --dir"
+  },
+  "build": {
+    "appId":       "com.starfighterstudio.makersmarket",
+    "productName": "Makers Market Dashboard",
+    "copyright":   "Copyright © 2026 StarFighter Studio",
+    "asar":        true,
+
+    "directories": {
+      "output":          "dist",
+      "buildResources":  "assets"
+    },
+
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "!src/python/assemble*",
+      "!src/python/deploy*",
+      "!src/python/decode*",
+      "!src/python/b64*",
+      "!src/python/p1.txt",
+      "!src/python/*.spec",
+      "!src/python/dist/**",
+      "!src/python/build/**",
+      "!src/config.json",
+      "!**/*.bat",
+      "!fix-ui.ps1",
+      "!Install.bat",
+      "!Launch*.bat"
+    ],
+
+    "extraResources": [
+      {
+        "from":   "src/python/dist",
+        "to":     "python",
+        "filter": ["fetch_trends.exe", "poll_printers.exe"]
+      }
+    ],
+
+    "win": {
+      "icon":                  "assets/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "publisherName":         "StarFighter Studio"
+    },
+
+    "nsis": {
+      "oneClick":                          false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation":                    true,
+      "installerIcon":                     "assets/icon.ico",
+      "uninstallerIcon":                   "assets/icon.ico",
+      "installerHeaderIcon":               "assets/icon.ico",
+      "createDesktopShortcut":             true,
+      "createStartMenuShortcut":           true,
+      "shortcutName":                      "Makers Market Dashboard",
+      "include":                           "assets/installer.nsh",
+      "license":                           "assets/license.txt"
+    },
+
+    "appx": {
+      "identityName":         "StarFighterStudio.MakersMarketDashboard",
+      "publisher":            "CN=StarFighter Studio",
+      "publisherDisplayName": "StarFighter Studio",
+      "applicationId":        "MakersMarketDashboard",
+      "backgroundColor":      "#0a0a0f",
+      "showNameOnTiles":      true,
+      "languages":            ["en-US"],
+      "customExtensionsPath": "assets/appx-extensions.xml"
+    }
+  },
+
+  "devDependencies": {
+    "electron":         "^28.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "dependencies": {
+    "electron-store": "^8.1.0"
+  }
+}

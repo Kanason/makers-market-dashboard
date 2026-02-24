@@ -1,0 +1,3 @@
+<uap:Extension Category="windows.protocol">
+  <uap:Protocol Name="starfighter" />
+</uap:Extension>

@@ -1,0 +1,2581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Makers Market Dashboard — StarFighter Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f; --surface: #12121a; --surface2: #1a1a26; --border: #2a2a3e;
+    --accent: #ff6b35; --accent2: #7c3aed; --accent3: #06d6a0;
+    --accent4: #ffd166; --accent5: #ef476f; --text: #e8e8f0; --muted: #6b6b8a;
+    --titlebar-h: 40px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+  body::before { content: ''; position: fixed; inset: 0; background-image: linear-gradient(rgba(124,58,237,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(124,58,237,0.03) 1px, transparent 1px); background-size: 40px 40px; pointer-events: none; z-index: 0; }
+  #titlebar { height: var(--titlebar-h); background: #0d0d14; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 16px; -webkit-app-region: drag; flex-shrink: 0; position: relative; z-index: 100; }
+  .titlebar-left { display: flex; align-items: center; gap: 10px; font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0; }
+  .titlebar-controls { display: flex; gap: 6px; -webkit-app-region: no-drag; }
+  .wbtn { width: 32px; height: 26px; border: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; transition: background 0.15s; background: transparent; color: var(--muted); }
+  .wbtn:hover { background: var(--surface2); color: var(--text); }
+  .wbtn.close:hover { background: #c0392b; color: white; }
+  #nav { display: flex; gap: 4px; padding: 0 28px; background: #0d0d14; border-bottom: 1px solid var(--border); flex-shrink: 0; z-index: 99; position: relative; }
+  .nav-tab { padding: 10px 18px; font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 600; color: var(--muted); border: none; background: transparent; cursor: pointer; border-bottom: 2px solid transparent; transition: color 0.2s, border-color 0.2s; white-space: nowrap; }
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  #content { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; z-index: 1; }
+  #content::-webkit-scrollbar { width: 6px; }
+  #content::-webkit-scrollbar-track { background: transparent; }
+  #content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .page { display: none; padding: 24px 28px 48px; }
+  .page.active { display: block; }
+  #loading-overlay { display: none !important; }
+  #error-banner { display: none; background: rgba(239,71,111,0.08); border: 1px solid rgba(239,71,111,0.25); border-radius: 12px; padding: 14px 18px; margin-bottom: 18px; font-size: 11px; color: #ef476f; white-space: pre-wrap; line-height: 1.6; }
+  .error-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .source-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 100px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; font-weight: 600; }
+  .source-badge.live { background: rgba(6,214,160,0.1); border: 1px solid rgba(6,214,160,0.25); color: var(--accent3); }
+  .source-badge.cached { background: rgba(255,209,102,0.1); border: 1px solid rgba(255,209,102,0.25); color: var(--accent4); }
+  .source-dot { width: 6px; height: 6px; border-radius: 50%; animation: pulse 2s infinite; }
+  .live .source-dot { background: var(--accent3); }
+  .cached .source-dot { background: var(--accent4); }
+  .page-header { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+  .page-title-group { display: flex; align-items: center; gap: 12px; }
+  .page-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; line-height: 1; }
+  .page-title span { color: var(--accent); }
+  .page-subtitle { font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; font-family: 'Inter', sans-serif; }
+  .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .fetch-time { font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .refresh-btn { background: var(--accent); color: white; border: none; border-radius: 8px; padding: 8px 18px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 12px; cursor: pointer; transition: opacity 0.2s, transform 0.2s; display: flex; align-items: center; gap: 6px; }
+  .refresh-btn:hover:not(:disabled) { opacity: 0.85; transform: translateY(-1px); }
+  .refresh-btn:disabled { opacity: 0.5; cursor: wait; }
+  .stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 20px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; position: relative; overflow: hidden; transition: border-color 0.3s, transform 0.3s; }
+  .stat-card:hover { border-color: var(--card-accent, var(--accent)); transform: translateY(-2px); }
+  .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--card-accent, var(--accent)); }
+  .stat-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 6px; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: var(--card-accent, var(--accent)); line-height: 1; }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 5px; font-family: 'Inter', sans-serif; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; margin-bottom: 0; }
+  .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .panel-title { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .panel-icon { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .panel-tag { font-size: 9px; padding: 3px 9px; border-radius: 100px; background: rgba(255,107,53,0.08); color: var(--accent); border: 1px solid rgba(255,107,53,0.2); text-transform: uppercase; letter-spacing: 1px; }
+  .bar-item { margin-bottom: 12px; }
+  .bar-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .bar-name { font-size: 11px; font-weight: 500; display: flex; align-items: center; gap: 7px; font-family: 'Inter', sans-serif; }
+  .bar-rank { font-size: 9px; color: var(--muted); min-width: 18px; }
+  .bar-val { font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 700; color: var(--accent); }
+  .bar-track { height: 5px; background: var(--surface2); border-radius: 100px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 100px; background: var(--bar-color, var(--accent)); width: 0; transition: width 1s cubic-bezier(0.16,1,0.3,1); }
+  .listing-item { display: flex; align-items: center; gap: 14px; padding: 11px 8px; border-bottom: 1px solid var(--border); text-decoration: none; color: inherit; cursor: pointer; border-radius: 8px; margin: 0 -8px; transition: background 0.2s, padding-left 0.2s; }
+  .listing-item:hover { background: rgba(255,107,53,0.06); padding-left: 14px; }
+  .listing-item:last-child { border-bottom: none; }
+  .listing-rank { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: var(--border); min-width: 28px; text-align: center; }
+  .listing-rank.top { color: var(--accent); }
+  .listing-emoji { font-size: 24px; min-width: 36px; text-align: center; }
+  .listing-info { flex: 1; min-width: 0; }
+  .listing-name { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .listing-arrow { font-size: 10px; color: var(--accent); opacity: 0; transition: opacity 0.2s; }
+  .listing-item:hover .listing-arrow { opacity: 1; }
+  .listing-details { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; gap: 10px; font-family: 'Inter', sans-serif; }
+  .listing-price { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; color: var(--accent3); }
+  .listing-score-label { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .tags-cloud { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .tag { padding: 5px 12px; border-radius: 100px; font-size: 11px; border: 1px solid; font-weight: 500; transition: transform 0.2s; }
+  .tag:hover { transform: scale(1.04); }
+  .tag.hot { background: rgba(239,71,111,0.08); border-color: rgba(239,71,111,0.3); color: var(--accent5); }
+  .tag.warm { background: rgba(255,107,53,0.08); border-color: rgba(255,107,53,0.3); color: var(--accent); }
+  .tag.cool { background: rgba(124,58,237,0.08); border-color: rgba(124,58,237,0.3); color: #a78bfa; }
+  .tag-badge { font-size: 9px; opacity: 0.7; margin-left: 3px; }
+  .tips-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 16px; }
+  .tip-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; transition: border-color 0.3s, transform 0.2s; position: relative; overflow: hidden; }
+  .tip-card:hover { border-color: var(--tip-color, var(--accent)); transform: translateY(-2px); }
+  .tip-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--tip-color, var(--accent)); }
+  .tip-emoji { font-size: 24px; margin-bottom: 10px; display: block; }
+  .tip-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--tip-color, var(--text)); }
+  .tip-body { font-size: 12px; color: var(--muted); line-height: 1.7; font-family: 'Inter', sans-serif; }
+  .tip-body strong { color: var(--text); }
+  .pricing-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .pricing-row:last-child { border-bottom: none; }
+  .pricing-product { display: flex; align-items: center; gap: 10px; }
+  .pricing-emoji { font-size: 20px; }
+  .pricing-name { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 600; }
+  .pricing-detail { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .pricing-nums { display: flex; gap: 20px; text-align: right; }
+  .pricing-col-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .pricing-col-val { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .val-cost { color: var(--accent5); }
+  .val-price { color: var(--accent3); }
+  .val-margin { color: var(--accent4); }
+  .checklist { list-style: none; }
+  .checklist li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.6; font-family: 'Inter', sans-serif; }
+  .checklist li:last-child { border-bottom: none; }
+  .check-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+  .check-text strong { display: block; font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .check-text span { color: var(--muted); }
+  .season-grid { display: grid; grid-template-columns: repeat(6,1fr); gap: 8px; }
+  .season-month { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 6px; text-align: center; transition: border-color 0.2s, background 0.2s, transform 0.15s; cursor: pointer; position: relative; }
+  .season-month:hover { transform: translateY(-2px); border-color: rgba(255,107,53,0.4); }
+  .season-month.hot { border-color: rgba(255,107,53,0.4); background: rgba(255,107,53,0.06); }
+  .season-month.peak { border-color: rgba(255,209,102,0.5); background: rgba(255,209,102,0.08); }
+  .season-month.active-month { border-color: var(--accent) !important; background: rgba(255,107,53,0.12) !important; transform: translateY(-2px); }
+  .season-month.active-month::after { content: '▾'; position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); color: var(--accent); font-size: 14px; line-height: 1; z-index: 2; }
+  .season-name { font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700; margin-bottom: 4px; }
+  .season-bar { height: 40px; background: var(--surface); border-radius: 4px; overflow: hidden; display: flex; align-items: flex-end; margin-bottom: 6px; }
+  .season-fill { width: 100%; border-radius: 4px; background: var(--season-color, var(--border)); transition: height 1s cubic-bezier(0.16,1,0.3,1); height: 0; }
+  .season-label { font-size: 9px; color: var(--muted); line-height: 1.3; }
+  /* Month drawer */
+  #season-drawer { display: none; background: var(--surface); border: 1px solid var(--accent); border-radius: 14px; padding: 0; margin-top: 18px; overflow: hidden; }
+  #season-drawer.open { display: block; animation: drawerIn 0.25s cubic-bezier(0.16,1,0.3,1); }
+  @keyframes drawerIn { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+  .drawer-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px 0; margin-bottom: 16px; }
+  .drawer-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 800; }
+  .drawer-close { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 13px; padding: 5px 10px; cursor: pointer; }
+  .drawer-close:hover { color: var(--text); }
+  .drawer-body { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; }
+  .drawer-col { padding: 0 22px 22px; border-right: 1px solid var(--border); }
+  .drawer-col:last-child { border-right: none; }
+  .drawer-col-title { font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 12px; padding-top: 4px; }
+  .drawer-product { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .drawer-product:last-child { border-bottom: none; }
+  .drawer-product-score { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 800; min-width: 32px; text-align: right; }
+  .drawer-event { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 11px; line-height: 1.5; font-family: 'Inter', sans-serif; }
+  .drawer-event:last-child { border-bottom: none; }
+  .drawer-event-icon { font-size: 14px; flex-shrink: 0; }
+  .drawer-action { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 11px; line-height: 1.5; font-family: 'Inter', sans-serif; }
+  .drawer-action:last-child { border-bottom: none; }
+  .drawer-score-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .drawer-score-big { font-family: 'Syne', sans-serif; font-size: 36px; font-weight: 800; line-height: 1; }
+  .drawer-score-meta { font-size: 11px; color: var(--muted); font-family: 'Inter', sans-serif; line-height: 1.5; }
+  .drawer-minichart { margin-top: 10px; }
+  .drawer-minichart canvas { max-height: 90px !important; height: 90px; }
+  .platform-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .platform-row:last-child { border-bottom: none; }
+  .platform-logo { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .platform-info { flex: 1; }
+  .platform-name { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; }
+  .platform-desc { font-size: 12px; color: var(--muted); margin-top: 2px; font-family: 'Inter', sans-serif; }
+  .platform-tags { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+  .ptag { font-size: 9px; padding: 2px 8px; border-radius: 100px; border: 1px solid; font-weight: 600; }
+  .ptag.green { background: rgba(6,214,160,0.08); border-color: rgba(6,214,160,0.3); color: var(--accent3); }
+  .ptag.orange { background: rgba(255,107,53,0.08); border-color: rgba(255,107,53,0.3); color: var(--accent); }
+  .ptag.purple { background: rgba(124,58,237,0.08); border-color: rgba(124,58,237,0.3); color: #a78bfa; }
+  .ptag.yellow { background: rgba(255,209,102,0.08); border-color: rgba(255,209,102,0.3); color: var(--accent4); }
+  .ptag.red { background: rgba(239,71,111,0.08); border-color: rgba(239,71,111,0.3); color: var(--accent5); }
+  .platform-fee { text-align: right; }
+  .platform-fee-val { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; color: var(--accent4); }
+  .platform-fee-label { font-size: 9px; color: var(--muted); margin-top: 2px; }
+  .section-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 16px; }
+  .section-divider-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  .section-divider-line { flex: 1; height: 1px; background: var(--border); }
+  .callout { border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; display: flex; gap: 12px; align-items: flex-start; font-size: 12px; line-height: 1.7; font-family: 'Inter', sans-serif; }
+  .callout.tip { background: rgba(6,214,160,0.06); border: 1px solid rgba(6,214,160,0.2); color: var(--text); }
+  .callout.warn { background: rgba(255,209,102,0.06); border: 1px solid rgba(255,209,102,0.2); color: var(--text); }
+  .callout-icon { font-size: 18px; flex-shrink: 0; }
+  .callout strong { color: var(--accent3); }
+  .callout.warn strong { color: var(--accent4); }
+  .data-note { margin-top: 18px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; font-size: 11px; color: var(--muted); display: flex; align-items: flex-start; gap: 8px; line-height: 1.7; font-family: 'Inter', sans-serif; }
+  .spinner { width: 52px; height: 52px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+  .spinning { animation: spin 0.7s linear infinite !important; }
+  canvas { max-height: 230px; }
+
+  /* ── Inventory ── */
+  .inv-category-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+  .inv-cat-btn { padding: 6px 14px; border-radius: 100px; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  .inv-cat-btn:hover { color: var(--text); border-color: var(--accent); }
+  .inv-cat-btn.active { background: rgba(255,107,53,0.12); border-color: var(--accent); color: var(--accent); }
+  .inv-table { width: 100%; border-collapse: collapse; }
+  .inv-table th { font-family: 'Syne', sans-serif; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); padding: 0 12px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  .inv-table th:last-child { text-align: right; }
+  .inv-row { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  .inv-row:last-child { border-bottom: none; }
+  .inv-row:hover { background: rgba(255,107,53,0.04); }
+  .inv-row td { padding: 11px 12px; font-size: 12px; font-family: 'Inter', sans-serif; vertical-align: middle; }
+  .inv-name { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 600; }
+  .inv-cat-badge { font-size: 9px; padding: 2px 7px; border-radius: 100px; border: 1px solid; font-weight: 600; }
+  .inv-qty { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 700; }
+  .inv-qty.low { color: var(--accent5); }
+  .inv-qty.ok { color: var(--accent3); }
+  .inv-qty.warn { color: var(--accent4); }
+  .inv-actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .inv-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 10px; cursor: pointer; color: var(--muted); font-family: 'Syne', sans-serif; font-weight: 600; transition: all 0.15s; }
+  .inv-btn:hover { color: var(--text); border-color: var(--accent); }
+  .inv-btn.danger:hover { color: var(--accent5); border-color: var(--accent5); }
+  /* Printer bay */
+  .printer-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 18px; transition: border-color 0.2s; }
+  .printer-card.active-printer { border-color: rgba(6,214,160,0.4); }
+  .printer-card.idle-printer { border-color: var(--border); }
+  .printer-name { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .printer-status { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+  .printer-status.printing { color: var(--accent3); }
+  .printer-status.idle { color: var(--muted); }
+  .material-gauge-wrap { margin: 12px 0 8px; }
+  .material-gauge-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .material-gauge-name { font-size: 11px; font-family: 'Inter', sans-serif; }
+  .material-gauge-pct { font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 700; }
+  .gauge-track { height: 10px; background: var(--surface); border-radius: 100px; overflow: hidden; }
+  .gauge-fill { height: 100%; border-radius: 100px; transition: width 1s cubic-bezier(0.16,1,0.3,1); width: 0; }
+  /* Modal overlay */
+  #inv-modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:1000; align-items:center; justify-content:center; }
+  #inv-modal-overlay.open { display:flex; }
+  #inv-modal { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:28px; width:420px; max-width:90vw; animation: drawerIn 0.2s ease; }
+  .modal-title { font-family:'Syne',sans-serif; font-size:16px; font-weight:800; margin-bottom:20px; }
+  .modal-field { margin-bottom:14px; }
+  .modal-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:6px; }
+  .modal-input { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:9px 12px; color:var(--text); font-family:'Inter',sans-serif; font-size:12px; outline:none; transition:border-color 0.15s; }
+  .modal-input:focus { border-color:var(--accent); }
+  .modal-select { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:9px 12px; color:var(--text); font-family:'Inter',sans-serif; font-size:12px; outline:none; cursor:pointer; }
+  .modal-row { display:flex; gap:10px; }
+  .modal-row .modal-field { flex:1; }
+  .modal-footer { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+  .modal-cancel { background:transparent; border:1px solid var(--border); border-radius:8px; padding:9px 18px; color:var(--muted); font-family:'Syne',sans-serif; font-size:11px; font-weight:600; cursor:pointer; }
+  .modal-cancel:hover { color:var(--text); }
+  .modal-save { background:var(--accent); color:white; border:none; border-radius:8px; padding:9px 22px; font-family:'Syne',sans-serif; font-size:11px; font-weight:700; cursor:pointer; }
+  .modal-save:hover { opacity:0.85; }
+  .low-stock-banner { background:rgba(239,71,111,0.08); border:1px solid rgba(239,71,111,0.25); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:11px; color:var(--accent5); display:none; font-family:'Inter',sans-serif; }
+  .low-stock-banner.visible { display:block; }
+  /* Printer live data */
+  .printer-live-row { display:flex; gap:10px; margin-top:10px; flex-wrap:wrap; }
+  .printer-live-chip { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:10px; font-family:'DM Mono',monospace; display:flex; align-items:center; gap:5px; }
+  .printer-live-chip .chip-label { color:var(--muted); font-size:9px; }
+  .printer-live-chip .chip-val { color:var(--text); font-weight:700; }
+  .printer-progress-bar { margin-top:10px; }
+  .printer-progress-label { display:flex; justify-content:space-between; margin-bottom:4px; font-size:10px; font-family:'Inter',sans-serif; }
+  .printer-progress-track { height:6px; background:var(--surface); border-radius:100px; overflow:hidden; }
+  .printer-progress-fill { height:100%; border-radius:100px; transition:width 0.8s ease; background:var(--accent3); }
+  .printer-ams-row { display:flex; gap:5px; margin-top:8px; flex-wrap:wrap; }
+  .ams-swatch { width:18px; height:18px; border-radius:4px; border:1px solid rgba(255,255,255,0.15); display:inline-flex; align-items:center; justify-content:center; font-size:8px; color:rgba(0,0,0,0.7); font-weight:700; }
+  .printer-online-dot { width:7px; height:7px; border-radius:50%; display:inline-block; margin-right:5px; flex-shrink:0; }
+  .printer-online-dot.online { background:#06d6a0; box-shadow:0 0 6px rgba(6,214,160,0.6); }
+  .printer-online-dot.offline { background:#6b6b8a; }
+  .printer-online-dot.polling { background:#ffd166; animation:pulse 1s infinite; }
+  .printer-poll-btn { background:transparent; border:1px solid var(--border); border-radius:6px; padding:3px 9px; font-size:9px; color:var(--muted); font-family:'Syne',sans-serif; font-weight:600; cursor:pointer; transition:all 0.15s; margin-top:10px; }
+  .printer-poll-btn:hover { border-color:var(--accent3); color:var(--accent3); }
+  .printer-error-msg { font-size:9px; color:var(--accent5); font-family:'Inter',sans-serif; margin-top:6px; opacity:0.8; }
+</style>
+</head>
+<body>
+
+<div id="titlebar">
+  <div class="titlebar-left"><span style="color:var(--accent);font-weight:800;">★</span>&nbsp; Makers Market Dashboard <span style="color:var(--muted);font-weight:400;font-size:11px;">by StarFighter Studio</span></div>
+  <div class="titlebar-controls">
+    <button class="wbtn" id="btn-min">&#8722;</button>
+    <button class="wbtn" id="btn-max">&#9633;</button>
+    <button class="wbtn close" id="btn-close">&#10005;</button>
+  </div>
+</div>
+
+<div id="nav">
+  <button class="nav-tab active" data-page="market">📊 Market Data</button>
+  <button class="nav-tab" data-page="products">🏆 Top Products</button>
+  <button class="nav-tab" data-page="pricing">💰 Pricing &amp; Margins</button>
+  <button class="nav-tab" data-page="platforms">🛒 Where to Sell</button>
+  <button class="nav-tab" data-page="seasonal">📅 Seasonal Planner</button>
+  <button class="nav-tab" data-page="tips">🚀 Business Tips</button>
+  <button class="nav-tab" data-page="inventory">📦 Inventory</button>
+  <button class="nav-tab" data-page="mystore">🏪 My Store</button>
+  <button class="nav-tab" data-page="settings">⚙️ Settings</button>
+</div>
+
+<div id="loading-overlay"></div>
+
+<div id="content">
+
+<!-- MARKET DATA -->
+<div class="page active" id="page-market">
+  <div id="error-banner"><div class="error-title">⚠️ Notice</div><div id="error-text"></div></div>
+  <div class="page-header">
+    <div class="page-title-group">
+      <div class="page-icon" style="background:linear-gradient(135deg,var(--accent),var(--accent2))">📊</div>
+      <div>
+        <div class="page-title">Makers Market <span>Dashboard</span></div>
+        <div class="page-subtitle">StarFighter Studio · Google Trends · Live US Data</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span id="source-badge" class="source-badge cached"><span class="source-dot"></span> Cached</span>
+      <span class="fetch-time" id="fetch-time">—</span>
+      <button class="refresh-btn" id="refresh-btn"><span id="refresh-icon">↻</span> Fetch Live Data</button>
+    </div>
+  </div>
+  <div class="stats-row">
+    <div class="stat-card" style="--card-accent:var(--accent)">
+      <div class="stat-label">🔥 #1 Most Searched Product</div>
+      <div class="stat-value" id="stat-searched">Dragon</div>
+      <div class="stat-sub" id="stat-searched-sub">Score: 100/100 · Google Trends</div>
+    </div>
+    <div class="stat-card" style="--card-accent:var(--accent3)">
+      <div class="stat-label">🏆 Est. Top Etsy Seller</div>
+      <div class="stat-value">Fidget Slug</div>
+      <div class="stat-sub">12,000+ reviews · $6–18 price point</div>
+    </div>
+    <div class="stat-card" style="--card-accent:var(--accent5)">
+      <div class="stat-label">🚀 Fastest Rising Search</div>
+      <div class="stat-value" id="stat-rising">Gift Box</div>
+      <div class="stat-sub" id="stat-rising-sub">+110% growth this quarter</div>
+    </div>
+    <div class="stat-card" style="--card-accent:var(--accent4)">
+      <div class="stat-label">📅 Peak Sales Month</div>
+      <div class="stat-value">December</div>
+      <div class="stat-sub">Dragon hit 100/100 — stock up by Nov</div>
+    </div>
+  </div>
+  <div class="grid-2-1">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(255,107,53,0.1)">📈</div>Product Search Trends (12 Months)</div>
+        <div class="panel-tag">Google Trends · US</div>
+      </div>
+      <canvas id="trendChart"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(6,214,160,0.1)">🔍</div>Top Searched 3D Products</div>
+        <div class="panel-tag">Etsy + Google</div>
+      </div>
+      <div id="search-bars"></div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(239,71,111,0.1)">🚀</div>Rising Search Terms</div>
+        <div class="panel-tag">Breakout Queries</div>
+      </div>
+      <div class="tags-cloud" id="rising-tags"></div>
+      <canvas id="riseChart" style="max-height:150px;"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(124,58,237,0.1)">💡</div>What This Data Means For You</div>
+        <div class="panel-tag">Actionable Insights</div>
+      </div>
+      <ul class="checklist">
+        <li><span class="check-icon">🐉</span><div class="check-text"><strong>Dragons dominate year-round</strong><span>Articulated dragons are the #1 safest product to start with. High demand, proven market, good margins at $12–24.</span></div></li>
+        <li><span class="check-icon">🎁</span><div class="check-text"><strong>Target gift seasons hard</strong><span>Nov–Dec search volume jumps 40–60%. Have inventory ready and listings optimized by October 15th.</span></div></li>
+        <li><span class="check-icon">📈</span><div class="check-text"><strong>Rising = less competition</strong><span>Gift boxes and hearts are trending up — fewer sellers means easier ranking. Move on rising terms fast.</span></div></li>
+        <li><span class="check-icon">🔄</span><div class="check-text"><strong>Refresh this data weekly</strong><span>Google Trends shifts. What's rising today is tomorrow's saturated market. Stay ahead with weekly checks.</span></div></li>
+      </ul>
+    </div>
+  </div>
+  <div class="panel" style="margin-bottom:16px;">
+    <div class="panel-header">
+      <div class="panel-title"><div class="panel-icon" style="background:rgba(124,58,237,0.1)">🛒</div>Buyer Demand by Platform</div>
+      <div class="panel-tag">Google Trends · All Markets</div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:14px;font-family:'Inter',sans-serif;">Where buyers are actively searching for 3D printed products — scored 0–100 relative to each other.</div>
+    <div id="platform-demand-bars"></div>
+  </div>
+  <div class="data-note">
+    <span>ℹ️</span>
+    <span><strong>StarFighter Studio</strong> · Data: Google Trends via pytrends (12-month US data, relative 0–100). Covers Etsy, Amazon Handmade, Shopify, Cults3D, eBay &amp; local markets. Last fetched: <strong id="note-time">—</strong></span>
+  </div>
+</div>
+
+<!-- TOP PRODUCTS -->
+<div class="page" id="page-products">
+  <div class="page-header">
+    <div class="page-title-group">
+      <div class="page-icon" style="background:linear-gradient(135deg,var(--accent2),var(--accent5))">🏆</div>
+      <div>
+        <div class="page-title">Top <span>Products</span></div>
+        <div class="page-subtitle">Best sellers · click any row to search Etsy</div>
+      </div>
+    </div>
+  </div>
+  <div class="callout tip">
+    <span class="callout-icon">💡</span>
+    <div><strong>Pro tip:</strong> Don't just copy the top sellers — study them. Look at their photos, titles, tags, and reviews. Your goal is to be in the top 3 results for your niche keyword.</div>
+  </div>
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(255,107,53,0.1)">🏅</div>Est. Top Sellers on Etsy</div>
+        <div class="panel-tag">Click to open Etsy ↗</div>
+      </div>
+      <div id="etsy-listings"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(6,214,160,0.1)">🎯</div>Niche Opportunities</div>
+        <div class="panel-tag">Lower Competition</div>
+      </div>
+      <ul class="checklist">
+        <li><span class="check-icon">🧩</span><div class="check-text"><strong>Customized / Personalized Items</strong><span>Add names, dates, or custom text. Commands 2–3x premium pricing with less farm competition.</span></div></li>
+        <li><span class="check-icon">🎮</span><div class="check-text"><strong>Tabletop Gaming Accessories</strong><span>DnD miniatures, dice towers, spell markers. Passionate niche, repeat buyers, willing to pay $20–80+.</span></div></li>
+        <li><span class="check-icon">🌿</span><div class="check-text"><strong>Home &amp; Garden Organizers</strong><span>Cable management, planters, wall hooks. Sells year-round, highly functional, gift-able.</span></div></li>
+        <li><span class="check-icon">🐾</span><div class="check-text"><strong>Pet Accessories</strong><span>Custom pet tags, feeders, toys. Pet owners spend freely. Highly shareable = free marketing.</span></div></li>
+        <li><span class="check-icon">🔧</span><div class="check-text"><strong>Replacement Parts &amp; Adapters</strong><span>Hard-to-find parts. Little competition, desperate buyers, premium pricing.</span></div></li>
+        <li><span class="check-icon">🎓</span><div class="check-text"><strong>Educational Models</strong><span>Anatomy, science, geography. Low seasonality, steady demand.</span></div></li>
+      </ul>
+    </div>
+  </div>
+  <div class="section-divider"><div class="section-divider-line"></div><div class="section-divider-title">AVOID THESE PITFALLS</div><div class="section-divider-line"></div></div>
+  <div class="grid-3">
+    <div class="tip-card" style="--tip-color:var(--accent5)"><span class="tip-emoji">⚠️</span><div class="tip-title">Oversaturated Products</div><div class="tip-body">Benchys, basic phone stands, and generic cable holders have thousands of listings. Only enter saturated markets with a truly unique angle.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent5)"><span class="tip-emoji">⚖️</span><div class="tip-title">Licensed / Copyrighted Designs</div><div class="tip-body">Pokemon, Disney, Marvel — <strong>don't sell these</strong>. Etsy will take down your shop. Always use original or licensed-for-commercial-use designs.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent4)"><span class="tip-emoji">🔫</span><div class="tip-title">Weapons &amp; Restricted Items</div><div class="tip-body">Functional weapons and gun components are banned on Etsy. Decorative prop versions may be allowed — always check platform rules.</div></div>
+  </div>
+</div>
+
+<!-- PRICING -->
+<div class="page" id="page-pricing">
+  <div class="page-header">
+    <div class="page-title-group">
+      <div class="page-icon" style="background:linear-gradient(135deg,var(--accent3),var(--accent2))">💰</div>
+      <div>
+        <div class="page-title">Pricing <span>&amp; Margins</span></div>
+        <div class="page-subtitle">Real cost breakdowns · profit calculator</div>
+      </div>
+    </div>
+  </div>
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <div><strong>Most beginners underprice by 40–60%.</strong> They forget failed prints, electricity, printer wear, packaging, Etsy fees, and time. Never sell below your true cost.</div>
+  </div>
+  <div class="stats-row">
+    <div class="stat-card" style="--card-accent:var(--accent5)"><div class="stat-label">🧵 Avg Filament Cost</div><div class="stat-value">$0.10</div><div class="stat-sub">per gram · PLA ~$20/kg spool</div></div>
+    <div class="stat-card" style="--card-accent:var(--accent4)"><div class="stat-label">⚡ Electricity</div><div class="stat-value">$0.50</div><div class="stat-sub">avg per 8hr print · varies by printer</div></div>
+    <div class="stat-card" style="--card-accent:var(--accent)"><div class="stat-label">🛒 Etsy Fees</div><div class="stat-value">~15%</div><div class="stat-sub">listing + transaction + payment</div></div>
+    <div class="stat-card" style="--card-accent:var(--accent3)"><div class="stat-label">📦 Packaging</div><div class="stat-value">$0.50–2</div><div class="stat-sub">mailer + tissue + thank you card</div></div>
+  </div>
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(6,214,160,0.1)">📊</div>Product Cost &amp; Margin Breakdown</div>
+        <div class="panel-tag">Estimated Actuals</div>
+      </div>
+      <div id="pricing-table"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(255,107,53,0.1)">📐</div>Pricing Formula</div>
+        <div class="panel-tag">The 3x Rule</div>
+      </div>
+      <ul class="checklist">
+        <li><span class="check-icon">1️⃣</span><div class="check-text"><strong>Calculate True Material Cost</strong><span>Weigh your print × filament cost/gram. Add ~20% for failed prints. PLA ~$0.02/g, PETG ~$0.025/g, TPU ~$0.04/g.</span></div></li>
+        <li><span class="check-icon">2️⃣</span><div class="check-text"><strong>Add Time Cost</strong><span>At $15/hr, a 2-hr print + 20 min post-processing = ~$35 labor.</span></div></li>
+        <li><span class="check-icon">3️⃣</span><div class="check-text"><strong>Add Overhead</strong><span>Electricity, packaging, printer depreciation (~$0.50–1.50/hr), and design license fees.</span></div></li>
+        <li><span class="check-icon">4️⃣</span><div class="check-text"><strong>Multiply by 3–4x for Retail</strong><span>Covers Etsy fees (~15%), marketing, returns, and profit. Cost $4 → price $12–16 minimum.</span></div></li>
+        <li><span class="check-icon">5️⃣</span><div class="check-text"><strong>Check Market Price</strong><span>Price within 20% of top Etsy sellers. If you can't be profitable at market price, find another product.</span></div></li>
+      </ul>
+    </div>
+  </div>
+  <div class="section-divider"><div class="section-divider-line"></div><div class="section-divider-title">FILAMENT COST COMPARISON</div><div class="section-divider-line"></div></div>
+  <div class="grid-3">
+    <div class="tip-card" style="--tip-color:var(--accent3)"><span class="tip-emoji">🟢</span><div class="tip-title">PLA — Best for Beginners</div><div class="tip-body"><strong>~$18–22/kg</strong> · Easy to print, low warp, great detail. Perfect for decorative items, toys, gifts. Most Etsy products use PLA.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent4)"><span class="tip-emoji">🟡</span><div class="tip-title">PETG — Best for Functional Parts</div><div class="tip-body"><strong>~$22–28/kg</strong> · Tougher, heat resistant. Great for organizers, brackets, outdoor items. Slightly harder to print than PLA.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent)"><span class="tip-emoji">🟠</span><div class="tip-title">TPU — Best for Flexi Products</div><div class="tip-body"><strong>~$25–35/kg</strong> · Flexible, rubber-like, needed for fidget slugs and flexi animals. Needs direct drive extruder.</div></div>
+  </div>
+</div>
+
+<!-- WHERE TO SELL -->
+<div class="page" id="page-platforms">
+  <div class="page-header">
+    <div class="page-title-group">
+      <div class="page-icon" style="background:linear-gradient(135deg,var(--accent4),var(--accent))">🛒</div>
+      <div>
+        <div class="page-title">Where to <span>Sell</span></div>
+        <div class="page-subtitle">Platform comparison · fees · pros &amp; cons</div>
+      </div>
+    </div>
+  </div>
+  <div class="callout tip">
+    <span class="callout-icon">🎯</span>
+    <div><strong>Strategy:</strong> Start on Etsy to validate products (built-in traffic), then expand to Shopify once you have reviews. Use social media to drive external traffic.</div>
+  </div>
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(255,107,53,0.1)">🏪</div>Selling Platforms Compared</div>
+        <div class="panel-tag">Fees &amp; Overview</div>
+      </div>
+      <div id="platform-list"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(6,214,160,0.1)">📣</div>Free Marketing Channels</div>
+        <div class="panel-tag">No ad spend needed</div>
+      </div>
+      <ul class="checklist">
+        <li><span class="check-icon">📸</span><div class="check-text"><strong>TikTok / Instagram Reels</strong><span>Time-lapses of prints are extremely viral. "Satisfying 3D print" content regularly hits 100k–1M views.</span></div></li>
+        <li><span class="check-icon">🤖</span><div class="check-text"><strong>Reddit</strong><span>r/3Dprinting (5M+ members), r/shutupandtakemymoney, r/giftideas. Show off your work authentically.</span></div></li>
+        <li><span class="check-icon">📌</span><div class="check-text"><strong>Pinterest</strong><span>Massive for gift searches and home décor. One pin can drive traffic for years.</span></div></li>
+        <li><span class="check-icon">🎥</span><div class="check-text"><strong>YouTube Shorts</strong><span>Unboxings and print farm tours get consistent views. Link to your Etsy shop in description.</span></div></li>
+        <li><span class="check-icon">💬</span><div class="check-text"><strong>Facebook Groups</strong><span>Local makers groups, gift idea groups, hobbyist communities. Post authentically.</span></div></li>
+      </ul>
+    </div>
+  </div>
+  <div class="section-divider"><div class="section-divider-line"></div><div class="section-divider-title">ETSY SEO — HOW TO GET FOUND</div><div class="section-divider-line"></div></div>
+  <div class="grid-3">
+    <div class="tip-card" style="--tip-color:var(--accent)"><span class="tip-emoji">🏷️</span><div class="tip-title">Titles &amp; Tags</div><div class="tip-body">Use all 13 tags and make your title 120+ characters. Put most important keywords first. Include product name, material, use case, gift occasion.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent3)"><span class="tip-emoji">📷</span><div class="tip-title">Photos Win Listings</div><div class="tip-body">Use all 10 photo slots. Show multiple angles, in use, size reference, and as a gift. <strong>Natural light always beats artificial.</strong></div></div>
+    <div class="tip-card" style="--tip-color:var(--accent2)"><span class="tip-emoji">⭐</span><div class="tip-title">Reviews are Everything</div><div class="tip-body">Include a handwritten thank-you card asking for a review. <strong>5 reviews unlocks a star rating badge</strong> that significantly boosts click-through rate.</div></div>
+  </div>
+</div>
+
+<!-- SEASONAL -->
+<div class="page" id="page-seasonal">
+  <div class="page-header">
+    <div class="page-title-group">
+      <div class="page-icon" style="background:linear-gradient(135deg,var(--accent4),var(--accent3))">📅</div>
+      <div>
+        <div class="page-title">Seasonal <span>Planner</span></div>
+        <div class="page-subtitle">When to push · what to print · key dates</div>
+      </div>
+    </div>
+  </div>
+  <div class="callout warn">
+    <span class="callout-icon">⏰</span>
+    <div><strong>The golden rule:</strong> Whatever season you want to sell in, start preparing 6–8 weeks earlier. If you want Christmas sales, listings must be live and optimized by mid-October.</div>
+  </div>
+  <div class="panel" style="margin-bottom:16px;">
+    <div class="panel-header">
+      <div class="panel-title"><div class="panel-icon" style="background:rgba(255,209,102,0.1)">📊</div>Search Demand by Month</div>
+      <div class="panel-tag">Historical Pattern</div>
+    </div>
+    <div class="season-grid" id="season-grid"></div>
+    <div id="season-drawer">
+      <div class="drawer-header">
+        <div class="drawer-title" id="drawer-title">January</div>
+        <button class="drawer-close" id="drawer-close">✕ Close</button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-col">
+          <div class="drawer-score-row">
+            <div class="drawer-score-big" id="drawer-score">55</div>
+            <div class="drawer-score-meta" id="drawer-score-meta">out of 100<br>demand index</div>
+          </div>
+          <div class="drawer-col-title">Product Demand This Month</div>
+          <div id="drawer-products"></div>
+          <div class="drawer-minichart"><canvas id="drawer-chart"></canvas></div>
+        </div>
+        <div class="drawer-col">
+          <div class="drawer-col-title">🗓️ Key Events &amp; Occasions</div>
+          <div id="drawer-events"></div>
+        </div>
+        <div class="drawer-col">
+          <div class="drawer-col-title">✅ What To Do This Month</div>
+          <div id="drawer-actions"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(255,107,53,0.1)">🗓️</div>Key Sales Events</div>
+        <div class="panel-tag">Prep 6 weeks ahead</div>
+      </div>
+      <ul class="checklist">
+        <li><span class="check-icon">❤️</span><div class="check-text"><strong>Valentine's Day — Feb 14</strong><span>Hearts, love-themed flexi animals, personalized gifts. <strong>Prep: January 1st.</strong></span></div></li>
+        <li><span class="check-icon">🌸</span><div class="check-text"><strong>Mother's Day — 2nd Sun in May</strong><span>Vases, planters, jewelry holders, personalized items. One of the top 3 gift events on Etsy.</span></div></li>
+        <li><span class="check-icon">🎃</span><div class="check-text"><strong>Halloween — Oct 31</strong><span>Spooky decor, skulls, pumpkins. Demand spikes sharply in September. <strong>Prep: August.</strong></span></div></li>
+        <li><span class="check-icon">🦃</span><div class="check-text"><strong>Black Friday / Cyber Monday</strong><span>Run a 15–20% off sale. Etsy promotes sale items heavily. Best chance to clear inventory.</span></div></li>
+        <li><span class="check-icon">🎄</span><div class="check-text"><strong>Christmas — Dec 25</strong><span>Your biggest event. Dragons, toys, ornaments, gift sets. <strong>Prep: October 1st.</strong> Ensure 2-week shipping buffer.</span></div></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(6,214,160,0.1)">📦</div>Inventory &amp; Production Planning</div>
+        <div class="panel-tag">Avoid Stockouts</div>
+      </div>
+      <ul class="checklist">
+        <li><span class="check-icon">🖨️</span><div class="check-text"><strong>Know Your Daily Print Capacity</strong><span>A Bambu P1S can run ~20 hrs/day. Know units/day so you can set accurate processing times.</span></div></li>
+        <li><span class="check-icon">📊</span><div class="check-text"><strong>Track Your Sell-Through Rate</strong><span>Units/week × 6 = inventory needed entering peak season. Never run out of your top product.</span></div></li>
+        <li><span class="check-icon">🎨</span><div class="check-text"><strong>Pre-Print Colors Strategically</strong><span>Red/green for Christmas, red/pink for Valentine's, pastels for spring. Buy seasonal filament in September.</span></div></li>
+        <li><span class="check-icon">📬</span><div class="check-text"><strong>Set Realistic Processing Times</strong><span>During peak season, extend processing time by 2–3 days. A missed ship date kills your review score.</span></div></li>
+        <li><span class="check-icon">🤝</span><div class="check-text"><strong>Have a Backup Supplier</strong><span>If your printer breaks in December, know who can emergency-print. Local makerspaces or print-on-demand.</span></div></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- BUSINESS TIPS -->
+<div class="page" id="page-tips">
+  <div class="page-header">
+    <div class="page-title-group">
+      <div class="page-icon" style="background:linear-gradient(135deg,var(--accent2),var(--accent3))">🚀</div>
+      <div>
+        <div class="page-title">Business <span>Tips</span></div>
+        <div class="page-subtitle">Lessons from successful 3D print sellers</div>
+      </div>
+    </div>
+  </div>
+  <div class="section-divider"><div class="section-divider-line"></div><div class="section-divider-title">GETTING STARTED RIGHT</div><div class="section-divider-line"></div></div>
+  <div class="tips-grid">
+    <div class="tip-card" style="--tip-color:var(--accent)"><span class="tip-emoji">🎯</span><div class="tip-title">Niche Down to Stand Out</div><div class="tip-body">Don't be "a 3D printing shop." Be "the shop for articulated dragon toys." A focused shop ranks higher, gets better word-of-mouth, and builds repeat customers faster.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent3)"><span class="tip-emoji">🔟</span><div class="tip-title">Launch with 10+ Listings</div><div class="tip-body">Etsy's algorithm rewards shops with more listings. Each listing is a door into your shop. Aim for 15–20 listings at launch across 3–4 product types.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent2)"><span class="tip-emoji">🧪</span><div class="tip-title">Test Before You Scale</div><div class="tip-body">Get 5+ sales, validate buyers love it, THEN produce in bulk. Many beginners batch-print 100 units before knowing if it sells. Test with 5–10 first.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent4)"><span class="tip-emoji">📐</span><div class="tip-title">Print Quality is Non-Negotiable</div><div class="tip-body">One bad review about quality can tank conversion rate for months. Dial in slicer settings, use quality filament. Consistency beats perfection.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent5)"><span class="tip-emoji">📬</span><div class="tip-title">Packaging is Marketing</div><div class="tip-body">A cute box, tissue paper, and a handwritten card costs ~$1.50 extra but generates TikTok unboxings and repeat buyers. Make the last impression memorable.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent3)"><span class="tip-emoji">💬</span><div class="tip-title">Respond to Every Message Fast</div><div class="tip-body">Etsy tracks response time. Shops responding within 24 hours get a "Star Seller" badge. Set up Etsy's app notifications and never let a message sit over 24 hours.</div></div>
+  </div>
+  <div class="section-divider"><div class="section-divider-line"></div><div class="section-divider-title">GROWING YOUR BUSINESS</div><div class="section-divider-line"></div></div>
+  <div class="tips-grid">
+    <div class="tip-card" style="--tip-color:var(--accent)"><span class="tip-emoji">🤖</span><div class="tip-title">Automate Your Print Farm</div><div class="tip-body">Bambu X1/P1 series with AMS runs unattended 12+ hours. Two printers 3x your output. Track cost-per-unit to know when adding a printer pays off.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent4)"><span class="tip-emoji">📊</span><div class="tip-title">Track Every Number</div><div class="tip-body">Know your revenue per product, cost per unit, Etsy fee %, refund rate, and conversion rate. Most failed shops fail silently — numbers tell the truth.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent2)"><span class="tip-emoji">🎨</span><div class="tip-title">Sell Digital Files Too</div><div class="tip-body">Upload designs to <strong>Cults3D, MyMiniFactory, or Etsy as digital downloads.</strong> 100% margin, no shipping. A popular file can earn $500–2,000/month passively.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent3)"><span class="tip-emoji">🤝</span><div class="tip-title">Wholesale &amp; Local B2B</div><div class="tip-body">Local gift shops and game stores often buy wholesale. Offer 40–50% off retail for orders of 20+ units. Predictable revenue off platform fees.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent5)"><span class="tip-emoji">⚡</span><div class="tip-title">Speed Is Your Moat</div><div class="tip-body">When a trend hits, the first shops with great listings win. Being 2 weeks early on a trend is worth months of SEO work. Check this dashboard weekly.</div></div>
+    <div class="tip-card" style="--tip-color:var(--accent)"><span class="tip-emoji">🛡️</span><div class="tip-title">Protect Your Shop</div><div class="tip-body">Etsy can suspend shops without warning. Build an email list, have Instagram, and eventually your own site. <strong>You don't own your Etsy shop — Etsy does.</strong></div></div>
+  </div>
+</div>
+
+<!-- INVENTORY -->
+<div class="page" id="page-inventory">
+  <div class="page-header">
+    <div class="page-title-group">
+      <div class="page-icon" style="background:linear-gradient(135deg,var(--accent3),var(--accent2))">📦</div>
+      <div>
+        <div class="page-title">Inventory <span>Tracker</span></div>
+        <div class="page-subtitle">Filament · Materials · Supplies · Printer Bays</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span id="inv-save-status" style="font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;"></span>
+      <button class="refresh-btn" id="inv-add-btn" style="background:var(--accent3);">+ Add Item</button>
+      <button class="refresh-btn" id="inv-add-printer-btn" style="background:var(--accent2);">🖨️ Add Printer</button>
+    </div>
+  </div>
+
+  <!-- Stats row -->
+  <div class="stats-row" id="inv-stats-row">
+    <div class="stat-card" style="--card-accent:var(--accent3)"><div class="stat-label">📦 Total Items Tracked</div><div class="stat-value" id="inv-stat-total">0</div><div class="stat-sub">across all categories</div></div>
+    <div class="stat-card" style="--card-accent:var(--accent5)"><div class="stat-label">⚠️ Low Stock Items</div><div class="stat-value" id="inv-stat-low">0</div><div class="stat-sub">below threshold</div></div>
+    <div class="stat-card" style="--card-accent:var(--accent4)"><div class="stat-label">🧵 Filament Spools</div><div class="stat-value" id="inv-stat-spools">0</div><div class="stat-sub">in stock</div></div>
+    <div class="stat-card" style="--card-accent:var(--accent2)"><div class="stat-label">🖨️ Active Printers</div><div class="stat-value" id="inv-stat-printers">0</div><div class="stat-sub">in your bay</div></div>
+  </div>
+
+  <!-- Printer Bay -->
+  <div class="panel" style="margin-bottom:16px;" id="inv-printer-panel">
+    <div class="panel-header">
+      <div class="panel-title"><div class="panel-icon" style="background:rgba(6,214,160,0.1)">🖨️</div>Printer Bay — Currently Loaded</div>
+      <div class="panel-tag">Live material levels</div>
+    </div>
+    <div id="inv-printer-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
+    <div id="inv-printer-empty" style="text-align:center;padding:24px 0;color:var(--muted);font-size:12px;font-family:'Inter',sans-serif;">No printers added yet. Click <strong>🖨️ Add Printer</strong> to set up your print farm.</div>
+  </div>
+
+  <!-- Low stock banner -->
+  <div class="low-stock-banner" id="inv-low-banner"></div>
+
+  <!-- Inventory table -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title"><div class="panel-icon" style="background:rgba(255,107,53,0.1)">📋</div>Stock Inventory</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="inv-search" type="text" placeholder="Search items..." style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--text);font-family:'Inter',sans-serif;font-size:11px;outline:none;width:180px;" />
+      </div>
+    </div>
+    <div class="inv-category-tabs" id="inv-cat-tabs"></div>
+    <div id="inv-table-wrap">
+      <table class="inv-table">
+        <thead><tr>
+          <th style="width:28px;"></th>
+          <th>Item</th>
+          <th>Category</th>
+          <th>Qty</th>
+          <th>Unit</th>
+          <th>Low at</th>
+          <th>Notes</th>
+          <th style="text-align:right;">Actions</th>
+        </tr></thead>
+        <tbody id="inv-tbody"></tbody>
+      </table>
+      <div id="inv-empty" style="text-align:center;padding:40px 0;color:var(--muted);font-size:12px;font-family:'Inter',sans-serif;display:none;">No items found. Click <strong>+ Add Item</strong> to start tracking your inventory.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Inventory Modal -->
+<div id="inv-modal-overlay">
+  <div id="inv-modal">
+    <div class="modal-title" id="inv-modal-title">Add Item</div>
+    <div class="modal-field">
+      <div class="modal-label">Item Name</div>
+      <input class="modal-input" id="inv-m-name" placeholder="e.g. PLA Filament — Black 1kg" />
+    </div>
+    <div class="modal-row">
+      <div class="modal-field">
+        <div class="modal-label">Category</div>
+        <select class="modal-select" id="inv-m-cat">
+          <option value="Filament">🧵 Filament</option>
+          <option value="Resin">🧪 Resin</option>
+          <option value="Material">🪵 Material</option>
+          <option value="Consumable">🔩 Consumable</option>
+          <option value="Packaging">📫 Packaging</option>
+          <option value="Tool">🔧 Tool</option>
+          <option value="Other">📦 Other</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Unit</div>
+        <input class="modal-input" id="inv-m-unit" placeholder="spools, bottles, sheets…" />
+      </div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-field">
+        <div class="modal-label">Quantity</div>
+        <input class="modal-input" id="inv-m-qty" type="number" min="0" step="0.1" placeholder="0" />
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Low Stock At</div>
+        <input class="modal-input" id="inv-m-low" type="number" min="0" step="0.1" placeholder="2" />
+      </div>
+    </div>
+    <div class="modal-field">
+      <div class="modal-label">Notes (optional)</div>
+      <input class="modal-input" id="inv-m-notes" placeholder="Brand, colour, supplier…" />
+    </div>
+    <input type="hidden" id="inv-m-id" />
+    <div class="modal-footer">
+      <button class="modal-cancel" id="inv-modal-cancel">Cancel</button>
+      <button class="modal-save" id="inv-modal-save">Save Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- Printer Modal -->
+<div id="inv-printer-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;align-items:center;justify-content:center;overflow-y:auto;padding:20px 0;">
+  <div id="inv-printer-modal" style="background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:28px;width:500px;max-width:92vw;animation:drawerIn 0.2s ease;">
+    <div class="modal-title" id="inv-pm-title">Add Printer</div>
+
+    <!-- Basic info -->
+    <div class="modal-row">
+      <div class="modal-field" style="flex:2;">
+        <div class="modal-label">Printer Name</div>
+        <input class="modal-input" id="inv-pm-name" placeholder="e.g. Bambu P1S — Bay 1" />
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Brand</div>
+        <select class="modal-select" id="inv-pm-brand" onchange="invUpdatePrinterForm()">
+          <option value="bambu">🐼 Bambu Lab</option>
+          <option value="creality">🔷 Creality</option>
+          <option value="elegoo">🟠 Elegoo</option>
+          <option value="octoprint">🐙 OctoPrint</option>
+          <option value="generic">⚙️ Generic Klipper</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="modal-row">
+      <div class="modal-field">
+        <div class="modal-label">Model</div>
+        <select class="modal-select" id="inv-pm-model" onchange="invUpdatePrinterForm()">
+          <!-- populated by JS -->
+        </select>
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Status</div>
+        <select class="modal-select" id="inv-pm-status">
+          <option value="printing">🟢 Printing</option>
+          <option value="idle">⚫ Idle</option>
+          <option value="paused">🟡 Paused</option>
+          <option value="maintenance">🔧 Maintenance</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Network section -->
+    <div style="margin:14px 0 8px;font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-family:'Syne',sans-serif;font-weight:700;border-top:1px solid var(--border);padding-top:14px;">
+      🌐 Network Connection <span id="inv-pm-protocol-badge" style="opacity:0.5;font-size:8px;"></span>
+    </div>
+
+    <div class="modal-row">
+      <div class="modal-field" style="flex:2;">
+        <div class="modal-label">IP Address</div>
+        <input class="modal-input" id="inv-pm-ip" placeholder="192.168.1.100" />
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Port</div>
+        <input class="modal-input" id="inv-pm-port" placeholder="auto" type="number" />
+      </div>
+    </div>
+
+    <!-- Bambu-specific fields -->
+    <div id="inv-pm-bambu-fields">
+      <div class="modal-row">
+        <div class="modal-field">
+          <div class="modal-label">Serial Number</div>
+          <input class="modal-input" id="inv-pm-serial" placeholder="e.g. 01P00A..." />
+        </div>
+        <div class="modal-field">
+          <div class="modal-label">LAN Access Code</div>
+          <input class="modal-input" id="inv-pm-access-code" placeholder="From printer touchscreen" />
+        </div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);font-family:'Inter',sans-serif;margin-bottom:8px;">
+        💡 Find Serial &amp; Access Code: Printer touchscreen → Settings → Network → LAN Mode
+      </div>
+    </div>
+
+    <!-- OctoPrint API key -->
+    <div id="inv-pm-octo-fields" style="display:none;">
+      <div class="modal-field">
+        <div class="modal-label">API Key</div>
+        <input class="modal-input" id="inv-pm-apikey" placeholder="OctoPrint Settings → API" />
+      </div>
+    </div>
+
+    <!-- Material section -->
+    <div style="margin:14px 0 8px;font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-family:'Syne',sans-serif;font-weight:700;border-top:1px solid var(--border);padding-top:14px;">
+      🧵 Loaded Material
+    </div>
+
+    <div class="modal-row">
+      <div class="modal-field">
+        <div class="modal-label">Material Type</div>
+        <input class="modal-input" id="inv-pm-mat" placeholder="PLA, PETG, TPU, Resin…" />
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Color / Brand</div>
+        <input class="modal-input" id="inv-pm-color" placeholder="Black, Bambu Basic…" />
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">% Remaining</div>
+        <input class="modal-input" id="inv-pm-pct" type="number" min="0" max="100" placeholder="75" />
+      </div>
+    </div>
+
+    <div class="modal-field">
+      <div class="modal-label">Current Print Job (optional)</div>
+      <input class="modal-input" id="inv-pm-job" placeholder="Articulated Dragon × 4…" />
+    </div>
+
+    <input type="hidden" id="inv-pm-id" />
+    <div class="modal-footer">
+      <button class="modal-cancel" id="inv-pm-cancel">Cancel</button>
+      <button class="modal-cancel" id="inv-pm-delete" style="color:var(--accent5);border-color:rgba(239,71,111,0.3);display:none;">Remove Printer</button>
+      <button class="modal-save" id="inv-pm-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- MY STORE -->
+<div class="page" id="page-mystore">
+  <div id="store-login-screen">
+    <div class="page-header">
+      <div class="page-title-group">
+        <div class="page-icon" style="background:linear-gradient(135deg,#ff6b35,#ef476f)">🏪</div>
+        <div><div class="page-title">My <span>Store</span></div><div class="page-subtitle">Connect your Etsy shop · Track products · Get AI tips</div></div>
+      </div>
+    </div>
+    <div style="max-width:560px;margin:0 auto;padding-top:20px;">
+      <div class="panel" style="text-align:center;padding:40px 32px;">
+        <div style="font-size:56px;margin-bottom:16px;">🏪</div>
+        <div style="font-family:'Syne',sans-serif;font-size:20px;font-weight:800;margin-bottom:10px;">Connect Your Etsy Shop</div>
+        <div style="font-size:13px;color:var(--muted);line-height:1.8;margin-bottom:28px;font-family:'Inter',sans-serif;">Sign in with Etsy to see your live store data:<br>orders, listings, revenue, and personalized AI tips.</div>
+        <button id="login-btn" style="background:linear-gradient(135deg,#ff6b35,#ef476f);color:white;border:none;border-radius:10px;padding:14px 32px;font-family:'Syne',sans-serif;font-weight:800;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:10px;">
+          <span style="font-size:18px;">🔑</span> Sign in with Etsy
+        </button>
+        <div style="margin-top:20px;font-size:11px;color:var(--muted);font-family:'Inter',sans-serif;">Requires a free Etsy API key. See setup instructions below.</div>
+      </div>
+      <div class="section-divider"><div class="section-divider-line"></div><div class="section-divider-title">ONE-TIME SETUP — 3 STEPS</div><div class="section-divider-line"></div></div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="tip-card" style="--tip-color:var(--accent)"><span class="tip-emoji">1️⃣</span><div class="tip-title">Get a Free Etsy API Key</div><div class="tip-body">Go to <strong style="color:var(--accent);cursor:pointer;" id="etsy-dev-link">etsy.com/developers/register ↗</strong> and create a free app.<br><br>App Name: anything · Redirect URI: <code style="background:var(--surface2);padding:2px 6px;border-radius:4px;">http://localhost:4242/callback</code></div></div>
+        <div class="tip-card" style="--tip-color:var(--accent3)"><span class="tip-emoji">2️⃣</span><div class="tip-title">Save Your API Key</div><div class="tip-body">Go to the ⚙️ Settings tab, paste your Etsy API keystring, and click Save API Key.</div></div>
+        <div class="tip-card" style="--tip-color:var(--accent2)"><span class="tip-emoji">3️⃣</span><div class="tip-title">Restart the App &amp; Sign In</div><div class="tip-body">Come back to this tab and click <strong>Sign in with Etsy</strong>. A browser window will open for Etsy's login.</div></div>
+      </div>
+    </div>
+  </div>
+  <div id="store-dashboard" style="display:none;">
+    <div class="page-header">
+      <div class="page-title-group">
+        <div class="page-icon" style="background:linear-gradient(135deg,#ff6b35,#ef476f)">🏪</div>
+        <div><div class="page-title">My <span>Store</span></div><div class="page-subtitle" id="store-name-sub">Loading...</div></div>
+      </div>
+      <div class="header-right">
+        <span class="source-badge live"><span class="source-dot"></span> Connected</span>
+        <button class="refresh-btn" id="store-refresh-btn" style="background:var(--accent3);">↻ Refresh Store</button>
+        <button id="logout-btn" style="background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:8px 14px;font-family:'Syne',sans-serif;font-size:11px;cursor:pointer;">Sign Out</button>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card" style="--card-accent:var(--accent3)"><div class="stat-label">💰 Revenue (30 days)</div><div class="stat-value" id="store-revenue">—</div><div class="stat-sub" id="store-revenue-sub">Loading...</div></div>
+      <div class="stat-card" style="--card-accent:var(--accent)"><div class="stat-label">📦 Total Orders</div><div class="stat-value" id="store-orders">—</div><div class="stat-sub">All time receipts</div></div>
+      <div class="stat-card" style="--card-accent:var(--accent2)"><div class="stat-label">🏷️ Active Listings</div><div class="stat-value" id="store-listings">—</div><div class="stat-sub" id="store-listings-sub">In your shop</div></div>
+      <div class="stat-card" style="--card-accent:var(--accent4)"><div class="stat-label">⭐ Shop Rating</div><div class="stat-value" id="store-rating">—</div><div class="stat-sub" id="store-rating-sub">Etsy review score</div></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><div class="panel-icon" style="background:rgba(255,107,53,0.1)">🏅</div>Your Top Selling Products</div><div class="panel-tag">By Orders</div></div>
+        <div id="store-top-sellers"><div style="color:var(--muted);font-size:11px;padding:20px 0;text-align:center;">Loading...</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><div class="panel-icon" style="background:rgba(124,58,237,0.1)">📋</div>Your Active Listings</div><div class="panel-tag">Click to open on Etsy ↗</div></div>
+        <div id="store-all-listings" style="max-height:320px;overflow-y:auto;"><div style="color:var(--muted);font-size:11px;padding:20px 0;text-align:center;">Loading...</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title"><div class="panel-icon" style="background:rgba(6,214,160,0.1)">🤖</div>AI Tips: What To Make Next</div><div class="panel-tag">Personalized for your shop</div></div>
+      <div id="store-tips"><div style="color:var(--muted);font-size:11px;padding:20px 0;text-align:center;">Loading personalized tips...</div></div>
+    </div>
+  </div>
+  <div id="store-loading" style="display:none;text-align:center;padding:60px 0;">
+    <div class="spinner" style="margin:0 auto 20px;"></div>
+    <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;">Loading your Etsy store...</div>
+  </div>
+  <div id="store-error" style="display:none;max-width:500px;margin:40px auto;">
+    <div style="background:rgba(239,71,111,0.08);border:1px solid rgba(239,71,111,0.25);border-radius:14px;padding:24px;text-align:center;">
+      <div style="font-size:36px;margin-bottom:12px;">⚠️</div>
+      <div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--accent5);margin-bottom:8px;">Connection Error</div>
+      <div id="store-error-msg" style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:20px;"></div>
+      <button id="store-retry-btn" class="refresh-btn" style="margin:0 auto;">Try Again</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="page" id="page-settings">
+  <div class="page-header">
+    <div class="page-title-group">
+      <div class="page-icon" style="background:linear-gradient(135deg,#7c3aed,#06d6a0)">⚙️</div>
+      <div><div class="page-title">Settings <span>&amp; Account</span></div><div class="page-subtitle">Makers Market Dashboard · StarFighter Studio</div></div>
+    </div>
+  </div>
+  <div style="max-width:600px;">
+    <div class="panel" style="margin-bottom:16px;">
+      <div class="panel-header">
+        <div class="panel-title"><div class="panel-icon" style="background:rgba(255,107,53,0.1)">🔑</div>Etsy API Key</div>
+        <div id="settings-key-status" class="panel-tag" style="background:rgba(239,71,111,0.08);color:var(--accent5);border-color:rgba(239,71,111,0.2);">Not configured</div>
+      </div>
+      <div class="callout tip" style="margin-bottom:16px;">
+        <span class="callout-icon">ℹ️</span>
+        <div>Your API key is saved <strong>only on your PC</strong>. It is never sent anywhere except directly to Etsy's servers when you sign in.</div>
+      </div>
+      <div style="margin-bottom:14px;">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px;">Your Etsy API Keystring</div>
+        <div style="display:flex;gap:10px;">
+          <input id="api-key-input" type="password" placeholder="Paste your Etsy API keystring here..." style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;outline:none;" autocomplete="off" spellcheck="false"/>
+          <button id="toggle-key-vis" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;cursor:pointer;color:var(--muted);font-size:14px;">👁️</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button id="save-key-btn" style="background:var(--accent);color:white;border:none;border-radius:8px;padding:10px 22px;font-family:'Syne',sans-serif;font-weight:700;font-size:12px;cursor:pointer;">💾 Save API Key</button>
+        <button id="settings-login-btn" style="background:linear-gradient(135deg,#ff6b35,#ef476f);color:white;border:none;border-radius:8px;padding:10px 22px;font-family:'Syne',sans-serif;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:8px;"><span>🛒</span> Sign in to Etsy</button>
+        <button id="settings-logout-btn" style="display:none;background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:10px 18px;font-family:'Syne',sans-serif;font-size:11px;cursor:pointer;">Sign Out</button>
+      </div>
+      <div id="settings-status-msg" style="margin-top:12px;font-size:11px;display:none;"></div>
+    </div>
+    <div class="section-divider"><div class="section-divider-line"></div><div class="section-divider-title">HOW TO GET YOUR FREE API KEY</div><div class="section-divider-line"></div></div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="tip-card" style="--tip-color:var(--accent);padding:16px 18px;"><div style="display:flex;align-items:flex-start;gap:14px;"><span style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--accent);flex-shrink:0;">1</span><div><div class="tip-title" style="margin-bottom:4px;">Go to the Etsy Developer Portal</div><div class="tip-body"><span id="settings-dev-link" style="color:var(--accent);cursor:pointer;text-decoration:underline;">etsy.com/developers/register ↗</span></div></div></div></div>
+      <div class="tip-card" style="--tip-color:var(--accent3);padding:16px 18px;"><div style="display:flex;align-items:flex-start;gap:14px;"><span style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--accent3);flex-shrink:0;">2</span><div><div class="tip-title" style="margin-bottom:4px;">Create a New App</div><div class="tip-body">Any app name works. For Redirect URI enter: <code style="background:var(--surface2);padding:3px 8px;border-radius:5px;">http://localhost:4242/callback</code></div></div></div></div>
+      <div class="tip-card" style="--tip-color:var(--accent2);padding:16px 18px;"><div style="display:flex;align-items:flex-start;gap:14px;"><span style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--accent2);flex-shrink:0;">3</span><div><div class="tip-title" style="margin-bottom:4px;">Copy Your Keystring &amp; Paste Above</div><div class="tip-body">Copy the <strong>Keystring</strong> from your new Etsy app, paste it above, click <strong>Save API Key</strong>, then <strong>Sign in to Etsy</strong>.</div></div></div></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /content -->
+
+<script>
+// ── Static Data ────────────────────────────────────────────────
+var etsyListings = [
+  {name:"Articulated Dragon",emoji:"🐉",reviews:"12,400+",price:"$8–24",details:"Most searched product",score:98,url:"https://www.etsy.com/search?q=articulated+3d+printed+dragon&order=most_relevant"},
+  {name:"Fidget Slug / Worm",emoji:"🐛",reviews:"8,200+",price:"$6–18",details:"Year-round bestseller",score:84,url:"https://www.etsy.com/search?q=3d+printed+fidget+slug+toy&order=most_relevant"},
+  {name:"Flexi Animals",emoji:"🦊",reviews:"6,800+",price:"$5–15",details:"Top gift item",score:76,url:"https://www.etsy.com/search?q=3d+printed+flexi+animal&order=most_relevant"},
+  {name:"Decorative Vase",emoji:"🏺",reviews:"4,100+",price:"$12–35",details:"Home decor niche",score:58,url:"https://www.etsy.com/search?q=3d+printed+vase+geometric&order=most_relevant"},
+  {name:"DnD Miniatures",emoji:"🧝",reviews:"3,600+",price:"$4–20",details:"Passionate niche buyers",score:52,url:"https://www.etsy.com/search?q=3d+printed+dnd+miniatures&order=most_relevant"},
+  {name:"Cable Management",emoji:"🔌",reviews:"2,900+",price:"$8–22",details:"Desk setup trend",score:44,url:"https://www.etsy.com/search?q=3d+printed+cable+management&order=most_relevant"},
+  {name:"Planter / Pot",emoji:"🌱",reviews:"2,400+",price:"$10–28",details:"Garden & home",score:38,url:"https://www.etsy.com/search?q=3d+printed+planter+pot&order=most_relevant"}
+];
+
+var pricingData = [
+  {emoji:"🐉",name:"Articulated Dragon",details:"~80g PLA, 4hr print",cost:3.50,price:18,etsy:2.70},
+  {emoji:"🐛",name:"Fidget Slug",details:"~40g TPU, 2.5hr print",cost:2.80,price:12,etsy:1.80},
+  {emoji:"🦊",name:"Flexi Animal",details:"~35g TPU, 2hr print",cost:2.40,price:10,etsy:1.50},
+  {emoji:"🏺",name:"Decorative Vase",details:"~120g PLA, 7hr print",cost:5.50,price:22,etsy:3.30},
+  {emoji:"🧝",name:"DnD Mini (resin)",details:"~15ml resin, 2hr",cost:2.20,price:9,etsy:1.35},
+  {emoji:"🌱",name:"Planter Pot",details:"~150g PETG, 8hr",cost:6.00,price:24,etsy:3.60}
+];
+
+var platforms = [
+  {emoji:"🟠",name:"Etsy",desc:"Largest handmade marketplace. Built-in traffic and buyer trust. Ideal starting point.",fee:"~15%",tags:[{t:"Best for starters",c:"green"},{t:"High competition",c:"orange"},{t:"Algorithm dependent",c:"yellow"}],url:"https://www.etsy.com/sell"},
+  {emoji:"🔵",name:"Shopify",desc:"Your own branded store. No listing fees. Full control. Need to drive own traffic.",fee:"2–2.9% + $39/mo",tags:[{t:"Own your customers",c:"green"},{t:"No listing fee",c:"green"},{t:"You bring traffic",c:"red"}],url:"https://www.shopify.com"},
+  {emoji:"🟡",name:"Amazon Handmade",desc:"Massive traffic but strict requirements. Good for high-volume items.",fee:"15% referral",tags:[{t:"Huge audience",c:"green"},{t:"Hard to get in",c:"red"},{t:"High fees",c:"orange"}],url:"https://sell.amazon.com/programs/handmade"},
+  {emoji:"⚫",name:"Cults3D / Printables",desc:"Sell digital STL files. 100% margin, no shipping, passive income.",fee:"0–20% of sales",tags:[{t:"Passive income",c:"purple"},{t:"No shipping",c:"green"},{t:"Design files only",c:"yellow"}],url:"https://cults3d.com"},
+  {emoji:"🟣",name:"eBay",desc:"Good for one-off items and bulk lots. Less ideal for artisan products.",fee:"~13% final value",tags:[{t:"Large audience",c:"green"},{t:"Less artisan feel",c:"orange"}],url:"https://www.ebay.com/sl/sell"},
+  {emoji:"🌐",name:"Local / Wholesale",desc:"Approach local gift shops, game stores, toy stores. No platform fees.",fee:"0% platform fee",tags:[{t:"No fees",c:"green"},{t:"Relationship sales",c:"purple"},{t:"Limited scale",c:"yellow"}],url:""}
+];
+
+var seasonData = [
+  {m:"Jan",v:55,color:"#6b6b8a",label:"Post-holiday dip"},
+  {m:"Feb",v:72,color:"#ef476f",label:"Valentine's surge"},
+  {m:"Mar",v:60,color:"#7c3aed",label:"Spring pickup"},
+  {m:"Apr",v:58,color:"#06d6a0",label:"Easter / Spring"},
+  {m:"May",v:70,color:"#ff6b35",label:"Mother's Day"},
+  {m:"Jun",v:55,color:"#6b6b8a",label:"Grad season"},
+  {m:"Jul",v:48,color:"#6b6b8a",label:"Summer slow"},
+  {m:"Aug",v:52,color:"#7c3aed",label:"Back to school"},
+  {m:"Sep",v:62,color:"#ff6b35",label:"Halloween prep"},
+  {m:"Oct",v:75,color:"#ef476f",label:"Halloween peak"},
+  {m:"Nov",v:88,color:"#ffd166",label:"Black Friday"},
+  {m:"Dec",v:100,color:"#ffd166",label:"Christmas peak"}
+];
+
+var fallbackTopSearched = [
+  {query:"Articulated Dragon",value:100},
+  {query:"Fidget Toy / Slug",value:72},
+  {query:"Flexi Animals",value:58},
+  {query:"3D Printed Toys",value:52},
+  {query:"Vase / Planter",value:38},
+  {query:"Phone Stand",value:32},
+  {query:"Keychain",value:28},
+  {query:"Miniatures / DnD",value:22}
+];
+
+var colors = ['#ff6b35','#7c3aed','#06d6a0','#ffd166','#ef476f'];
+var charts = [];
+var isFetching = false;
+
+var fallbackPlatformScores = {
+  etsy:    {score:82, trend:'stable',  label:'Strongest buyer intent for handmade'},
+  shopify: {score:58, trend:'rising',  label:'General buy intent (Shopify / direct)'},
+  amazon:  {score:61, trend:'stable',  label:'Amazon Handmade buyer searches'},
+  cults3d: {score:44, trend:'rising',  label:'STL file / digital product demand'},
+  ebay:    {score:31, trend:'falling', label:'eBay handmade search demand'},
+  local:   {score:25, trend:'stable',  label:'Estimated from local craft market data'},
+};
+
+var fallbackData = {
+  timeSeries: [
+    {"date":"2025-03-02","3d printed dragon":67,"3d printed fidget":31,"3d printed toys":27,"3d printed keychain":10,"3d printed figurine":0},
+    {"date":"2025-05-11","3d printed dragon":77,"3d printed fidget":23,"3d printed toys":22,"3d printed keychain":8,"3d printed figurine":0},
+    {"date":"2025-07-06","3d printed dragon":35,"3d printed fidget":17,"3d printed toys":22,"3d printed keychain":8,"3d printed figurine":0},
+    {"date":"2025-09-07","3d printed dragon":55,"3d printed fidget":35,"3d printed toys":30,"3d printed keychain":9,"3d printed figurine":0},
+    {"date":"2025-11-09","3d printed dragon":68,"3d printed fidget":37,"3d printed toys":42,"3d printed keychain":12,"3d printed figurine":0},
+    {"date":"2025-12-07","3d printed dragon":100,"3d printed fidget":56,"3d printed toys":55,"3d printed keychain":12,"3d printed figurine":0},
+    {"date":"2026-01-11","3d printed dragon":78,"3d printed fidget":73,"3d printed toys":47,"3d printed keychain":19,"3d printed figurine":0},
+    {"date":"2026-02-22","3d printed dragon":70,"3d printed fidget":56,"3d printed toys":45,"3d printed keychain":15,"3d printed figurine":6}
+  ],
+  topSearched: fallbackTopSearched,
+  risingSearched: [
+    {query:"3D Printed Gift Box",value:110,tier:"hot"},
+    {query:"3D Printed Heart",value:110,tier:"hot"},
+    {query:"Butterfly Knife (prop)",value:150,tier:"hot"},
+    {query:"3D Printed Planter",value:80,tier:"warm"},
+    {query:"3D Printed Keychain",value:65,tier:"warm"},
+    {query:"Flexi Figurine",value:50,tier:"cool"},
+    {query:"Phone Stand / Holder",value:45,tier:"cool"}
+  ],
+  fetchedAt: 'Cached — Feb 2026',
+  source: 'fallback',
+    platformScores: fallbackPlatformScores
+};
+
+// ── UI Helpers ─────────────────────────────────────────────────
+function setFetching(val) {
+  isFetching = val;
+  var btn = document.getElementById('refresh-btn');
+  btn.disabled = val;
+  if (val) {
+    btn.innerHTML = '<span class="spinning">↻</span> Updating...';
+  } else {
+    btn.innerHTML = '<span id="refresh-icon">↻</span> Fetch Live Data';
+  }
+}
+
+// ── Static Builders ────────────────────────────────────────────
+function buildPricingTable() {
+  document.getElementById('pricing-table').innerHTML = pricingData.map(function(p) {
+    var totalCost = (p.cost + p.etsy + 1.00).toFixed(2);
+    var margin = ((p.price - parseFloat(totalCost)) / p.price * 100).toFixed(0);
+    return '<div class="pricing-row">' +
+      '<div class="pricing-product"><div class="pricing-emoji">' + p.emoji + '</div><div><div class="pricing-name">' + p.name + '</div><div class="pricing-detail">' + p.details + '</div></div></div>' +
+      '<div class="pricing-nums">' +
+        '<div class="pricing-col"><div class="pricing-col-label">Your Cost</div><div class="pricing-col-val val-cost">$' + totalCost + '</div></div>' +
+        '<div class="pricing-col"><div class="pricing-col-label">Sell Price</div><div class="pricing-col-val val-price">$' + p.price + '</div></div>' +
+        '<div class="pricing-col"><div class="pricing-col-label">Margin</div><div class="pricing-col-val val-margin">' + margin + '%</div></div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function buildPlatformDemandBars(scores) {
+  var s = scores || fallbackPlatformScores;
+  var platforms = [
+    {key:'etsy',    emoji:'🟠', name:'Etsy',              url:'https://www.etsy.com/sell'},
+    {key:'amazon',  emoji:'🟡', name:'Amazon Handmade',   url:'https://sell.amazon.com/programs/handmade'},
+    {key:'shopify', emoji:'🔵', name:'Shopify / Direct',  url:'https://www.shopify.com'},
+    {key:'cults3d', emoji:'⚫', name:'Cults3D / Printables', url:'https://cults3d.com'},
+    {key:'ebay',    emoji:'🟣', name:'eBay',              url:'https://www.ebay.com/sl/sell'},
+    {key:'local',   emoji:'🌐', name:'Local / Wholesale', url:''},
+  ];
+  var barColors = {
+    etsy:'#ff6b35', amazon:'#ffd166', shopify:'#06d6a0',
+    cults3d:'#7c3aed', ebay:'#ef476f', local:'#6b6b8a'
+  };
+  var trendIcon = {rising:'↑', stable:'→', falling:'↓'};
+  var trendColor = {rising:'var(--accent3)', stable:'var(--muted)', falling:'var(--accent5)'};
+
+  var html = platforms.map(function(p, i) {
+    var data = s[p.key] || {score:0, trend:'stable', label:'No data'};
+    var color = barColors[p.key];
+    var icon = trendIcon[data.trend] || '→';
+    var tc = trendColor[data.trend] || 'var(--muted)';
+    return '<div class="bar-item" style="margin-bottom:16px;">' +
+      '<div class="bar-meta" style="margin-bottom:6px;">' +
+        '<div style="display:flex;align-items:center;gap:8px;">' +
+          '<span style="font-size:16px;">' + p.emoji + '</span>' +
+          '<div>' +
+            '<div style="font-family:\'Syne\',sans-serif;font-size:12px;font-weight:700;">' + p.name + '</div>' +
+            '<div style="font-size:10px;color:var(--muted);font-family:\'Inter\',sans-serif;">' + data.label + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="text-align:right;">' +
+          '<div style="font-family:\'Syne\',sans-serif;font-size:16px;font-weight:800;color:' + color + ';">' + data.score + '</div>' +
+          '<div style="font-size:10px;font-weight:600;color:' + tc + ';">' + icon + ' ' + data.trend + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="bar-track" style="height:8px;">' +
+        '<div class="bar-fill" style="--bar-color:' + color + ';border-radius:4px;" id="pdb' + i + '"></div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  document.getElementById('platform-demand-bars').innerHTML = html;
+  setTimeout(function() {
+    platforms.forEach(function(p, i) {
+      var data = s[p.key] || {score:0};
+      var el = document.getElementById('pdb' + i);
+      if (el) el.style.width = data.score + '%';
+    });
+  }, 150);
+}
+
+function buildPlatformList() {
+  document.getElementById('platform-list').innerHTML = platforms.map(function(p) {
+    var tagsHtml = p.tags.map(function(t) { return '<span class="ptag ' + t.c + '">' + t.t + '</span>'; }).join('');
+    var nameHtml = p.url
+      ? '<div class="platform-name" style="cursor:pointer;text-decoration:underline;" data-url="' + p.url + '">' + p.name + ' ↗</div>'
+      : '<div class="platform-name">' + p.name + '</div>';
+    return '<div class="platform-row">' +
+      '<div class="platform-logo" style="background:var(--surface2)">' + p.emoji + '</div>' +
+      '<div class="platform-info">' + nameHtml + '<div class="platform-desc">' + p.desc + '</div><div class="platform-tags">' + tagsHtml + '</div></div>' +
+      '<div class="platform-fee"><div class="platform-fee-val">' + p.fee + '</div><div class="platform-fee-label">fees</div></div>' +
+    '</div>';
+  }).join('');
+  document.getElementById('platform-list').querySelectorAll('[data-url]').forEach(function(el) {
+    el.addEventListener('click', function() {
+      var url = el.getAttribute('data-url');
+      if (url && window.electronAPI) window.electronAPI.openExternal(url);
+      else if (url) window.open(url, '_blank');
+    });
+  });
+}
+
+// ── Full per-month breakdown data ─────────────────────────────
+var monthDetails = {
+  Jan: {
+    full: 'January', emoji: '❄️',
+    products: [
+      {name:'Articulated Dragon', score:78, color:'#ff6b35'},
+      {name:'Fidget Slug',        score:73, color:'#7c3aed'},
+      {name:'Flexi Animals',      score:55, color:'#06d6a0'},
+      {name:'Keychains',          score:30, color:'#ffd166'},
+      {name:'Planters',           score:22, color:'#ef476f'},
+    ],
+    events: [
+      {icon:'❤️', text:"<strong>Valentine's Day prep</strong> — shop 6 weeks ahead. List hearts, love tokens, personalized gifts NOW."},
+      {icon:'🎁', text:"<strong>Post-Christmas gifting</strong> — people redeem gift cards. Keep listings active."},
+      {icon:'🎓', text:"<strong>New Year / Fresh Start</strong> — desk organizers, planners, motivational items trending."},
+    ],
+    actions: [
+      {icon:'🖨️', text:"Print Valentine's stock: hearts, couples gifts, red/pink color runs."},
+      {icon:'🏷️', text:"Optimize listings with 'Valentine gift' keywords before Jan 15."},
+      {icon:'📦', text:"Clear leftover Christmas stock with a January sale — 10–15% off."},
+      {icon:'📸', text:"Reshoot best-sellers in natural winter light for refreshed listing photos."},
+    ]
+  },
+  Feb: {
+    full: 'February', emoji: '❤️',
+    products: [
+      {name:'Hearts / Love Items',  score:95, color:'#ef476f'},
+      {name:'Articulated Dragon',   score:83, color:'#ff6b35'},
+      {name:'Fidget Slug',          score:68, color:'#7c3aed'},
+      {name:'Personalized Gifts',   score:72, color:'#ffd166'},
+      {name:'Flexi Animals',        score:60, color:'#06d6a0'},
+    ],
+    events: [
+      {icon:'❤️', text:"<strong>Valentine's Day — Feb 14</strong>. Your biggest February event. Last order dates hit around Feb 8–10 for standard shipping."},
+      {icon:'🌸', text:"<strong>Start Mother's Day prep</strong> — it's in May but winning listings need 8 weeks to rank."},
+      {icon:'🎓', text:"<strong>President's Day weekend</strong> — small sales spike, good for clearance."},
+    ],
+    actions: [
+      {icon:'🚀', text:"Run Valentine's sale Feb 1–13. Etsy promotes sale listings heavily in search."},
+      {icon:'📦', text:"Have all Valentine's stock printed and ready by Feb 3."},
+      {icon:'🌸', text:"Start designing or sourcing Mother's Day products: vases, planters, jewelry holders."},
+      {icon:'📊', text:"Check which Valentine's listings got the most views — repurpose those titles/photos."},
+    ]
+  },
+  Mar: {
+    full: 'March', emoji: '🌸',
+    products: [
+      {name:'Articulated Dragon',  score:70, color:'#ff6b35'},
+      {name:'Planters / Vases',    score:65, color:'#06d6a0'},
+      {name:'Fidget Slug',         score:58, color:'#7c3aed'},
+      {name:'Flexi Animals',       score:55, color:'#ffd166'},
+      {name:'Easter Decor',        score:48, color:'#ef476f'},
+    ],
+    events: [
+      {icon:'🐣', text:"<strong>Easter</strong> (late March or April) — bunnies, eggs, pastel flexi animals sell well."},
+      {icon:'☘️', text:"<strong>St Patrick's Day — Mar 17</strong>. Clover, luck-themed keychains and decor."},
+      {icon:'🌱', text:"<strong>Spring gardening season begins</strong> — planter and pot demand rises sharply."},
+    ],
+    actions: [
+      {icon:'🎨', text:"Load up on pastel filament (mint, lavender, yellow, pink) for spring runs."},
+      {icon:'🐣', text:"List Easter flexi bunnies and spring animals — 4 weeks before Easter."},
+      {icon:'🌸', text:"Mother's Day listings should be live and optimized by March 31."},
+      {icon:'📈', text:"Refresh your shop banner and featured items with spring colors and themes."},
+    ]
+  },
+  Apr: {
+    full: 'April', emoji: '🐣',
+    products: [
+      {name:'Flexi Animals',       score:68, color:'#06d6a0'},
+      {name:'Articulated Dragon',  score:62, color:'#ff6b35'},
+      {name:'Easter Bunnies',      score:75, color:'#ffd166'},
+      {name:'Planters',            score:70, color:'#7c3aed'},
+      {name:'Keychains',           score:35, color:'#ef476f'},
+    ],
+    events: [
+      {icon:'🐣', text:"<strong>Easter Sunday</strong> (first or second Sunday). Biggest spring event — flexi animals, baskets, egg-shaped items."},
+      {icon:'🌸', text:"<strong>Mother's Day 4 weeks away</strong> — traffic for mom gifts starts building now."},
+      {icon:'🌦️', text:"<strong>Spring home refresh</strong> — wall hooks, organizers, decorative vases trending."},
+    ],
+    actions: [
+      {icon:'📦', text:"Have Easter stock done by April 1. Last shipping window closes ~April 16 for April 20."},
+      {icon:'💐', text:"Push Mother's Day hard in Etsy ads — start April 15 at minimum."},
+      {icon:'📸', text:"Photograph products outdoors with spring backgrounds for seasonal appeal."},
+      {icon:'🌿', text:"List garden accessories: plant markers, herb pot labels, outdoor planters."},
+    ]
+  },
+  May: {
+    full: 'May', emoji: '💐',
+    products: [
+      {name:'Planters / Vases',    score:80, color:'#06d6a0'},
+      {name:'Personalized Gifts',  score:78, color:'#ffd166'},
+      {name:'Articulated Dragon',  score:72, color:'#ff6b35'},
+      {name:'Jewelry Holders',     score:65, color:'#ef476f'},
+      {name:'Flexi Animals',       score:60, color:'#7c3aed'},
+    ],
+    events: [
+      {icon:'💐', text:"<strong>Mother's Day — 2nd Sunday.</strong> Top 3 Etsy event of the year. Vases, planters, jewelry holders, personalized items."},
+      {icon:'🎓', text:"<strong>Graduation season begins</strong> — desk organizers, name signs, class of 2025 keychains."},
+      {icon:'☀️', text:"<strong>Memorial Day weekend</strong> — small spend spike, good for sitewide promos."},
+    ],
+    actions: [
+      {icon:'🚀', text:"Run Mother's Day sale May 1–10. Your biggest spring revenue window."},
+      {icon:'🎓', text:"List graduation gifts NOW — buyers shop early for May ceremonies."},
+      {icon:'📦', text:"Stock plenty of vases, jewelry stands, planters in gift-friendly colors."},
+      {icon:'📊', text:"Review Mother's Day performance — note which products sold best for next year."},
+    ]
+  },
+  Jun: {
+    full: 'June', emoji: '☀️',
+    products: [
+      {name:'Articulated Dragon',  score:60, color:'#ff6b35'},
+      {name:'Fidget Toys',         score:55, color:'#7c3aed'},
+      {name:'Desk Accessories',    score:50, color:'#06d6a0'},
+      {name:'Planters',            score:48, color:'#ffd166'},
+      {name:'Keychains',           score:35, color:'#ef476f'},
+    ],
+    events: [
+      {icon:'👨', text:"<strong>Father's Day — 3rd Sunday.</strong> Tool holders, desk gadgets, keychains, bottle openers."},
+      {icon:'🎓', text:"<strong>Graduation gifts peaking</strong> — money holders, keychains, desk signs."},
+      {icon:'💒', text:"<strong>Wedding season</strong> — personalized items, cake toppers, ring dishes."},
+    ],
+    actions: [
+      {icon:'👨', text:"List Father's Day items by May 25 — gadget holders, tool organizers, novelty keychains."},
+      {icon:'☀️', text:"Slower season starting — good time to build inventory for autumn."},
+      {icon:'🎨', text:"Experiment with new product designs when orders are slower."},
+      {icon:'📷', text:"Invest time in better photography — this pays dividends all year."},
+    ]
+  },
+  Jul: {
+    full: 'July', emoji: '🌊',
+    products: [
+      {name:'Articulated Dragon',  score:52, color:'#ff6b35'},
+      {name:'Fidget Toys',         score:48, color:'#7c3aed'},
+      {name:'Outdoor Accessories', score:42, color:'#06d6a0'},
+      {name:'Planters',            score:40, color:'#ffd166'},
+      {name:'Keychains',           score:30, color:'#ef476f'},
+    ],
+    events: [
+      {icon:'🎆', text:"<strong>4th of July</strong> — patriotic items, red/white/blue colors, outdoor decor."},
+      {icon:'🏖️', text:"<strong>Summer slowdown</strong> — lowest demand of the year. Don't panic."},
+      {icon:'🎒', text:"<strong>Back-to-school prep begins</strong> (late July) — pencil holders, locker organizers."},
+    ],
+    actions: [
+      {icon:'🏗️', text:"Use the slow period to build Halloween inventory — 3 months ahead is ideal."},
+      {icon:'🎃', text:"Design and test Halloween products: skulls, pumpkins, spooky animals."},
+      {icon:'🖨️', text:"Run printer maintenance — clean nozzles, calibrate beds, replace worn parts."},
+      {icon:'📝', text:"Research what sold well in last year's Q4 and plan your product lineup."},
+    ]
+  },
+  Aug: {
+    full: 'August', emoji: '🎒',
+    products: [
+      {name:'Desk Organizers',     score:62, color:'#06d6a0'},
+      {name:'Articulated Dragon',  score:58, color:'#ff6b35'},
+      {name:'Pencil / Pen Holder', score:55, color:'#7c3aed'},
+      {name:'Fidget Toys',         score:52, color:'#ffd166'},
+      {name:'Keychains',           score:40, color:'#ef476f'},
+    ],
+    events: [
+      {icon:'🎒', text:"<strong>Back to school</strong> — desk organizers, pencil holders, locker accessories."},
+      {icon:'🎃', text:"<strong>Halloween is 8 weeks away</strong> — get listings live NOW to rank in time."},
+      {icon:'🍂', text:"<strong>End of summer shopping</strong> — outdoor planters and garden items still moving."},
+    ],
+    actions: [
+      {icon:'🎃', text:"List Halloween products by August 20. Etsy ranking takes 4–6 weeks."},
+      {icon:'🖨️', text:"Stock up on black, orange, purple filament for Halloween runs."},
+      {icon:'🎒', text:"List back-to-school items: pencil cups, desk trays, name tags."},
+      {icon:'🛒', text:"Order extra filament now — Q4 spools sell out in October."},
+    ]
+  },
+  Sep: {
+    full: 'September', emoji: '🎃',
+    products: [
+      {name:'Halloween Items',     score:80, color:'#ef476f'},
+      {name:'Articulated Dragon',  score:72, color:'#ff6b35'},
+      {name:'Spooky Decor',        score:75, color:'#7c3aed'},
+      {name:'Fidget Slug',         score:60, color:'#06d6a0'},
+      {name:'Flexi Animals',       score:55, color:'#ffd166'},
+    ],
+    events: [
+      {icon:'🎃', text:"<strong>Halloween demand SURGES in September</strong> — skulls, pumpkins, bats, spooky animals all trending."},
+      {icon:'🎄', text:"<strong>Start Christmas listings</strong> — ornaments, gift sets, holiday dragons. Ranking starts now."},
+      {icon:'🍂', text:"<strong>Autumn home decor</strong> — leaf bowls, acorn accents, mushroom planters."},
+    ],
+    actions: [
+      {icon:'🎄', text:"List 3–5 Christmas products by September 15. They need 10+ weeks to rank."},
+      {icon:'🎃', text:"Push Halloween in Etsy ads — peak ROI window is Sep 15 – Oct 20."},
+      {icon:'📦', text:"Set processing time to 3–5 days to handle Halloween volume spike."},
+      {icon:'🎨', text:"Order Christmas filament colors: red, green, gold, white, sparkle PLA."},
+    ]
+  },
+  Oct: {
+    full: 'October', emoji: '🎃',
+    products: [
+      {name:'Halloween Items',     score:100, color:'#ef476f'},
+      {name:'Spooky Dragon',       score:88, color:'#7c3aed'},
+      {name:'Skulls / Bones',      score:85, color:'#ff6b35'},
+      {name:'Pumpkins / Gourds',   score:78, color:'#ffd166'},
+      {name:'Christmas Ornaments', score:55, color:'#06d6a0'},
+    ],
+    events: [
+      {icon:'🎃', text:"<strong>Halloween Oct 31</strong> — peak Halloween week is Oct 20–28. All spooky items at max demand."},
+      {icon:'🎄', text:"<strong>Christmas listings must be live by Oct 15</strong> to rank in time for December."},
+      {icon:'🦃', text:"<strong>Black Friday is 4 weeks away</strong> — set up your Etsy sale now."},
+    ],
+    actions: [
+      {icon:'🎃', text:"Last call for Halloween orders — set cutoff date Oct 21 for standard shipping."},
+      {icon:'🎄', text:"All Christmas listings must be published by Oct 15. No exceptions."},
+      {icon:'🛍️', text:"Set up Black Friday sale in Etsy — activate it Nov 25 for max exposure."},
+      {icon:'📦', text:"Build Christmas inventory NOW — you need stock before the rush hits."},
+    ]
+  },
+  Nov: {
+    full: 'November', emoji: '🦃',
+    products: [
+      {name:'Christmas Ornaments', score:92, color:'#06d6a0'},
+      {name:'Articulated Dragon',  score:95, color:'#ff6b35'},
+      {name:'Gift Sets',           score:88, color:'#ffd166'},
+      {name:'Fidget Toys',         score:82, color:'#7c3aed'},
+      {name:'Flexi Animals',       score:80, color:'#ef476f'},
+    ],
+    events: [
+      {icon:'🛍️', text:"<strong>Black Friday / Cyber Monday</strong> — Etsy's highest traffic weekend of the year. Run 15–20% off."},
+      {icon:'🦃', text:"<strong>Thanksgiving (US) — 4th Thursday</strong>. Spike in gift shopping starts Nov 26."},
+      {icon:'🎄', text:"<strong>Christmas shopping in full swing</strong> — Dec 1 is 4 weeks away and buyers are active."},
+    ],
+    actions: [
+      {icon:'🚀', text:"Activate Black Friday sale Nov 25. Etsy promotes sale listings — free traffic."},
+      {icon:'📦', text:"Extend processing time to 5–7 days. Volume will be high."},
+      {icon:'⚠️', text:"Watch your stock levels daily. Don't sell out of your top 3 products."},
+      {icon:'📬', text:"Respond to every message within 4 hours — reviews during peak season are critical."},
+    ]
+  },
+  Dec: {
+    full: 'December', emoji: '🎄',
+    products: [
+      {name:'Articulated Dragon',  score:100, color:'#ff6b35'},
+      {name:'Christmas Ornaments', score:98, color:'#06d6a0'},
+      {name:'Gift Sets',           score:95, color:'#ffd166'},
+      {name:'Fidget Toys',         score:90, color:'#7c3aed'},
+      {name:'Flexi Animals',       score:88, color:'#ef476f'},
+    ],
+    events: [
+      {icon:'🎄', text:"<strong>Christmas Dec 25</strong> — PEAK of the year. Last standard shipping cutoff ~Dec 15. Expedited to ~Dec 20."},
+      {icon:'🎁', text:"<strong>Gift card redemption begins Dec 26</strong> — keep shop open, stock ready."},
+      {icon:'🥳', text:"<strong>New Year's Eve gifts</strong> — novelty items, countdown-themed products."},
+    ],
+    actions: [
+      {icon:'⏰', text:"Set last order cutoff dates clearly in your listing descriptions by Dec 1."},
+      {icon:'🎁', text:"Offer digital download bundles for last-minute shoppers after Dec 18."},
+      {icon:'📊', text:"Track daily revenue and stock — Dec is 30–40% of annual revenue for most shops."},
+      {icon:'🗓️', text:"Plan January inventory by Dec 20 — Valentine's stock must start printing in Jan."},
+    ]
+  },
+};
+
+var drawerChart = null;
+var activeMonth = null;
+
+function openMonthDrawer(monthKey) {
+  var drawer = document.getElementById('season-drawer');
+  var d = monthDetails[monthKey];
+  if (!d) return;
+
+  // Toggle: close if clicking same month
+  if (activeMonth === monthKey) {
+    closeMonthDrawer();
+    return;
+  }
+  activeMonth = monthKey;
+
+  // Update active state on month cards
+  document.querySelectorAll('.season-month').forEach(function(el) { el.classList.remove('active-month'); });
+  document.getElementById('sm-' + monthKey).classList.add('active-month');
+
+  // Fill header
+  var sd = seasonData.find(function(s) { return s.m === monthKey; });
+  var scoreColor = sd ? sd.color : 'var(--accent)';
+  document.getElementById('drawer-title').innerHTML = '<span style="margin-right:8px;">' + d.emoji + '</span>' + d.full + ' <span style="font-size:13px;font-weight:400;color:var(--muted);margin-left:6px;">· ' + sd.label + '</span>';
+  document.getElementById('drawer-score').style.color = scoreColor;
+  document.getElementById('drawer-score').textContent = sd.v;
+  document.getElementById('drawer-score-meta').innerHTML = 'out of 100<br><span style="color:' + scoreColor + ';font-weight:600;">' + (sd.v >= 85 ? '🔴 Peak season' : sd.v >= 68 ? '🟠 Hot season' : sd.v >= 55 ? '🟡 Moderate' : '⚫ Slow season') + '</span>';
+
+  // Products
+  document.getElementById('drawer-products').innerHTML = d.products.map(function(p) {
+    return '<div class="drawer-product">' +
+      '<div style="flex:1;">' +
+        '<div style="font-family:Syne,sans-serif;font-size:11px;font-weight:600;">' + p.name + '</div>' +
+        '<div style="height:4px;background:var(--border);border-radius:2px;margin-top:4px;overflow:hidden;">' +
+          '<div style="height:100%;background:' + p.color + ';border-radius:2px;width:0;transition:width 0.8s cubic-bezier(0.16,1,0.3,1);" class="dpbar" data-w="' + p.score + '"></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="drawer-product-score" style="color:' + p.color + ';">' + p.score + '</div>' +
+    '</div>';
+  }).join('');
+  setTimeout(function() {
+    document.querySelectorAll('.dpbar').forEach(function(el) { el.style.width = el.dataset.w + '%'; });
+  }, 50);
+
+  // Mini chart — last 12 months for this product category using timeSeries data
+  if (drawerChart) { drawerChart.destroy(); drawerChart = null; }
+  var ctx = document.getElementById('drawer-chart').getContext('2d');
+  var monthIdx = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(monthKey);
+  // Build a simulated 12-month history centered on this month using seasonData
+  var history = [];
+  for (var i = 11; i >= 0; i--) {
+    var idx = ((monthIdx - i) + 12) % 12;
+    history.push(seasonData[idx]);
+  }
+  drawerChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: history.map(function(h) { return h.m; }),
+      datasets: [{
+        data: history.map(function(h) { return h.v; }),
+        borderColor: scoreColor,
+        backgroundColor: scoreColor + '22',
+        fill: true,
+        tension: 0.4,
+        pointRadius: history.map(function(h, i) { return i === 11 ? 5 : 0; }),
+        pointBackgroundColor: scoreColor,
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a1a26', borderColor: '#2a2a3e', borderWidth: 1, titleColor: '#e8e8f0', bodyColor: '#6b6b8a', callbacks: { label: function(c) { return 'Demand: ' + c.raw + '/100'; } } } },
+      scales: {
+        x: { ticks: { color: '#6b6b8a', font: { family: 'DM Mono', size: 8 } }, grid: { display: false } },
+        y: { min: 0, max: 105, ticks: { color: '#6b6b8a', font: { size: 8 }, maxTicksLimit: 4 }, grid: { color: 'rgba(42,42,62,0.4)' } }
+      }
+    }
+  });
+
+  // Events
+  document.getElementById('drawer-events').innerHTML = d.events.map(function(e) {
+    return '<div class="drawer-event"><span class="drawer-event-icon">' + e.icon + '</span><span>' + e.text + '</span></div>';
+  }).join('');
+
+  // Actions
+  document.getElementById('drawer-actions').innerHTML = d.actions.map(function(a) {
+    return '<div class="drawer-action"><span class="drawer-event-icon">' + a.icon + '</span><span>' + a.text + '</span></div>';
+  }).join('');
+
+  // Show drawer and scroll into view
+  drawer.classList.remove('open');
+  void drawer.offsetWidth; // force reflow for animation
+  drawer.classList.add('open');
+  setTimeout(function() { drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 50);
+}
+
+function closeMonthDrawer() {
+  var drawer = document.getElementById('season-drawer');
+  drawer.classList.remove('open');
+  activeMonth = null;
+  if (drawerChart) { drawerChart.destroy(); drawerChart = null; }
+  document.querySelectorAll('.season-month').forEach(function(el) { el.classList.remove('active-month'); });
+}
+
+function buildSeasonGrid() {
+  document.getElementById('season-grid').innerHTML = seasonData.map(function(s) {
+    var cls = s.v >= 85 ? 'season-month peak' : (s.v >= 68 ? 'season-month hot' : 'season-month');
+    return '<div class="' + cls + '" id="sm-' + s.m + '" onclick="openMonthDrawer(\'' + s.m + '\')">' +
+      '<div class="season-name">' + s.m + '</div>' +
+      '<div class="season-bar"><div class="season-fill" style="--season-color:' + s.color + '" id="sf-' + s.m + '"></div></div>' +
+      '<div class="season-label">' + s.label + '</div>' +
+      '<div style="font-size:9px;color:var(--muted);margin-top:4px;opacity:0.7;">tap for details</div>' +
+    '</div>';
+  }).join('');
+  setTimeout(function() {
+    seasonData.forEach(function(s) {
+      var el = document.getElementById('sf-' + s.m);
+      if (el) el.style.height = s.v + '%';
+    });
+  }, 200);
+
+  document.getElementById('drawer-close').onclick = closeMonthDrawer;
+}
+
+function buildListings() {
+  var c = document.getElementById('etsy-listings');
+  c.innerHTML = etsyListings.map(function(item, i) {
+    var tc = i < 2 ? ' top' : '';
+    return '<a class="listing-item" href="#" data-url="' + item.url + '">' +
+      '<div class="listing-rank' + tc + '">' + (i+1) + '</div>' +
+      '<div class="listing-emoji">' + item.emoji + '</div>' +
+      '<div class="listing-info">' +
+        '<div class="listing-name">' + item.name + ' <span class="listing-arrow">&#8599;</span></div>' +
+        '<div class="listing-details"><span>&#11088; ' + item.reviews + ' reviews</span><span>' + item.details + '</span></div>' +
+      '</div>' +
+      '<div style="text-align:right"><div class="listing-price">' + item.price + '</div><div class="listing-score-label">demand: ' + item.score + '/100</div></div>' +
+    '</a>';
+  }).join('');
+  c.querySelectorAll('.listing-item').forEach(function(el) {
+    el.addEventListener('click', function(e) {
+      e.preventDefault();
+      var url = el.getAttribute('data-url');
+      if (window.electronAPI) window.electronAPI.openExternal(url);
+      else window.open(url, '_blank');
+    });
+  });
+}
+
+// ── Chart Builders ─────────────────────────────────────────────
+function buildTrendChart(ts) {
+  var ctx = document.getElementById('trendChart').getContext('2d');
+  var keys = ['3d printed dragon','3d printed fidget','3d printed toys','3d printed keychain','3d printed figurine'];
+  var names = ['Dragon','Fidget','Toys','Keychain','Figurine'];
+  var labels = ts.map(function(d) { return new Date(d.date + 'T00:00:00').toLocaleDateString('en-US', {month:'short',day:'numeric'}); });
+  return new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: keys.map(function(k, i) {
+        return { label: names[i], data: ts.map(function(d) { return d[k] || 0; }), borderColor: colors[i], backgroundColor: colors[i] + '0d', tension: 0.4, pointRadius: 0, pointHoverRadius: 5, borderWidth: 2, fill: i === 0 };
+      })
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#6b6b8a', font: { family: 'DM Mono', size: 10 }, boxWidth: 10, padding: 12 } },
+        tooltip: { backgroundColor: '#1a1a26', borderColor: '#2a2a3e', borderWidth: 1, titleColor: '#e8e8f0', bodyColor: '#6b6b8a', padding: 10 }
+      },
+      scales: {
+        x: { ticks: { color: '#6b6b8a', font: { family: 'DM Mono', size: 9 }, maxTicksLimit: 8 }, grid: { color: 'rgba(42,42,62,0.5)' } },
+        y: { ticks: { color: '#6b6b8a', font: { family: 'DM Mono', size: 9 } }, grid: { color: 'rgba(42,42,62,0.5)' }, max: 110 }
+      }
+    }
+  });
+}
+
+function buildRiseChart(rising) {
+  var ctx = document.getElementById('riseChart').getContext('2d');
+  var top6 = rising.slice(0, 6);
+  return new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: top6.map(function(r) { return r.query; }),
+      datasets: [{ data: top6.map(function(r) { return Math.min(r.value, 500); }), backgroundColor: top6.map(function(_, i) { return colors[i % colors.length] + '99'; }), borderColor: top6.map(function(_, i) { return colors[i % colors.length]; }), borderWidth: 1, borderRadius: 5 }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a1a26', borderColor: '#2a2a3e', borderWidth: 1, titleColor: '#e8e8f0', bodyColor: '#6b6b8a', callbacks: { label: function(c) { return 'Growth: +' + top6[c.dataIndex].value + '%'; } } } },
+      scales: {
+        x: { ticks: { color: '#6b6b8a', font: { family: 'DM Mono', size: 9 } }, grid: { color: 'rgba(42,42,62,0.3)' } },
+        y: { ticks: { color: '#6b6b8a', font: { family: 'DM Mono', size: 9 } }, grid: { color: 'rgba(42,42,62,0.3)' } }
+      }
+    }
+  });
+}
+
+function buildSearchBars(top) {
+  var filtered = (top || []).filter(function(item) {
+    var q = item.query.toLowerCase();
+    return ['meat','chicken','campbells','house','home','food','gun'].every(function(b) { return q.indexOf(b) < 0; });
+  });
+  if (filtered.length < 4) filtered = fallbackTopSearched;
+  var bc = ['#ff6b35','#7c3aed','#06d6a0','#ffd166','#ef476f','#ff6b35','#7c3aed','#06d6a0'];
+  document.getElementById('search-bars').innerHTML = filtered.slice(0, 8).map(function(item, i) {
+    var badge = i === 0 ? '<span style="background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;font-size:9px;padding:2px 8px;border-radius:100px;font-weight:600;margin-left:4px;">🏆 #1</span>' : '';
+    return '<div class="bar-item">' +
+      '<div class="bar-meta"><div class="bar-name"><span class="bar-rank">' + String(i+1).padStart(2,'0') + '</span> ' + item.query + badge + '</div><div class="bar-val">' + item.value + '</div></div>' +
+      '<div class="bar-track"><div class="bar-fill" style="--bar-color:' + bc[i] + '" id="bf' + i + '"></div></div>' +
+    '</div>';
+  }).join('');
+  setTimeout(function() {
+    filtered.slice(0, 8).forEach(function(item, i) {
+      var el = document.getElementById('bf' + i);
+      if (el) el.style.width = item.value + '%';
+    });
+  }, 150);
+}
+
+function buildTags(rising) {
+  var filtered = (rising || []).filter(function(t) {
+    var q = t.query.toLowerCase();
+    return ['campbells','chicken','meat'].every(function(b) { return q.indexOf(b) < 0; });
+  });
+  if (filtered.length < 3) filtered = fallbackData.risingSearched;
+  document.getElementById('rising-tags').innerHTML = filtered.map(function(t) {
+    var g = t.value > 999 ? Math.round(t.value / 100) * 100 : t.value;
+    return '<div class="tag ' + t.tier + '">' + t.query + ' <span class="tag-badge">+' + g + '%</span></div>';
+  }).join('');
+  return filtered;
+}
+
+function renderData(data) {
+  charts.forEach(function(c) { c.destroy(); });
+  charts = [];
+
+  var top = (data.topSearched && data.topSearched.length) ? data.topSearched : fallbackTopSearched;
+  var productTop = top.filter(function(item) {
+    var q = item.query.toLowerCase();
+    return ['meat','chicken','campbells','house','home','food','gun'].every(function(b) { return q.indexOf(b) < 0; });
+  });
+  if (productTop.length === 0) productTop = fallbackTopSearched;
+
+  document.getElementById('stat-searched').textContent = productTop[0].query;
+  document.getElementById('stat-searched-sub').textContent = 'Score: ' + productTop[0].value + '/100 · Google Trends';
+
+  if (data.risingSearched && data.risingSearched.length) {
+    var goodRising = data.risingSearched.filter(function(t) {
+      var q = t.query.toLowerCase();
+      return ['campbells','chicken','meat'].every(function(b) { return q.indexOf(b) < 0; });
+    });
+    if (goodRising.length) {
+      document.getElementById('stat-rising').textContent = goodRising[0].query;
+      document.getElementById('stat-rising-sub').textContent = '+' + goodRising[0].value + '% growth this quarter';
+    }
+  }
+
+  var badge = document.getElementById('source-badge');
+  if (data.source === 'live') {
+    badge.className = 'source-badge live';
+    badge.innerHTML = '<span class="source-dot"></span> Live';
+  } else {
+    badge.className = 'source-badge cached';
+    badge.innerHTML = '<span class="source-dot"></span> Cached';
+  }
+
+  var t = data.fetchedAt || new Date().toLocaleString();
+  document.getElementById('fetch-time').textContent = t;
+  document.getElementById('note-time').textContent = t;
+
+  if (data.timeSeries && data.timeSeries.length) charts.push(buildTrendChart(data.timeSeries));
+  buildSearchBars(data.topSearched || fallbackTopSearched);
+  if (data.risingSearched) {
+    var fr = buildTags(data.risingSearched);
+    charts.push(buildRiseChart(fr));
+  }
+
+  buildPlatformDemandBars(data.platformScores || fallbackPlatformScores);
+
+  if (data.warning) {
+    document.getElementById('error-banner').style.display = 'block';
+    document.getElementById('error-text').textContent = data.warning;
+  }
+}
+
+// ── Navigation ─────────────────────────────────────────────────
+function switchPage(pageId) {
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelectorAll('.nav-tab').forEach(function(t) { t.classList.remove('active'); });
+  var pg = document.getElementById('page-' + pageId);
+  if (pg) pg.classList.add('active');
+  var tab = document.querySelector('[data-page="' + pageId + '"]');
+  if (tab) tab.classList.add('active');
+}
+
+// ── My Store ───────────────────────────────────────────────────
+function showStoreState(state) {
+  document.getElementById('store-login-screen').style.display  = state === 'login'     ? '' : 'none';
+  document.getElementById('store-dashboard').style.display      = state === 'dashboard' ? '' : 'none';
+  document.getElementById('store-loading').style.display        = state === 'loading'   ? '' : 'none';
+  document.getElementById('store-error').style.display          = state === 'error'     ? '' : 'none';
+}
+
+function renderStoreDashboard(data) {
+  var shop = data.shop, stats = data.stats;
+  document.getElementById('store-name-sub').textContent = (shop.shop_name || 'Your Shop') + ' · Etsy Seller Dashboard';
+  document.getElementById('store-revenue').textContent = '$' + parseFloat(stats.last30Revenue).toFixed(0);
+  document.getElementById('store-revenue-sub').textContent = '$' + parseFloat(stats.totalRevenue).toFixed(0) + ' all time';
+  document.getElementById('store-orders').textContent = stats.totalOrders;
+  document.getElementById('store-listings').textContent = stats.totalListings;
+  document.getElementById('store-listings-sub').textContent = stats.totalListings < 10 ? '⚠️ Under 10 — add more!' : 'Active in your shop';
+  document.getElementById('store-rating').textContent = shop.review_average ? parseFloat(shop.review_average).toFixed(1) : 'N/A';
+  document.getElementById('store-rating-sub').textContent = shop.review_count ? shop.review_count + ' reviews' : 'No reviews yet';
+
+  var tsEl = document.getElementById('store-top-sellers');
+  tsEl.innerHTML = (data.topSellers && data.topSellers.length) ? data.topSellers.map(function(l, i) {
+    var img = (l.main_image && l.main_image.url_75x75) ? '<img src="' + l.main_image.url_75x75 + '" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex-shrink:0;">' : '<div style="width:40px;height:40px;border-radius:8px;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">🗳️</div>';
+    var price = l.price ? '$' + (l.price.amount / l.price.divisor).toFixed(2) : '';
+    return '<div class="listing-item" data-url="https://www.etsy.com/listing/' + l.listing_id + '">' +
+      '<div class="listing-rank ' + (i < 2 ? 'top' : '') + '">' + (i+1) + '</div>' + img +
+      '<div class="listing-info"><div class="listing-name">' + l.title.substring(0,50) + (l.title.length > 50 ? '…' : '') + ' <span class="listing-arrow">↗</span></div>' +
+      '<div class="listing-details"><span>📦 ' + (l.salesCount || 0) + ' orders</span></div></div>' +
+      '<div style="font-family:Syne,sans-serif;font-size:13px;font-weight:700;color:var(--accent3);">' + price + '</div></div>';
+  }).join('') : '<div style="color:var(--muted);font-size:11px;padding:20px 0;text-align:center;">No sales data yet — keep listing!</div>';
+
+  var alEl = document.getElementById('store-all-listings');
+  alEl.innerHTML = (data.listings && data.listings.length) ? data.listings.map(function(l) {
+    var img = (l.main_image && l.main_image.url_75x75) ? '<img src="' + l.main_image.url_75x75 + '" style="width:36px;height:36px;border-radius:6px;object-fit:cover;flex-shrink:0;">' : '<div style="width:36px;height:36px;border-radius:6px;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;">🗳️</div>';
+    var price = l.price ? '$' + (l.price.amount / l.price.divisor).toFixed(2) : '';
+    return '<div class="listing-item" style="padding:8px;" data-url="https://www.etsy.com/listing/' + l.listing_id + '">' + img +
+      '<div class="listing-info"><div class="listing-name" style="font-size:11px;">' + l.title.substring(0,55) + (l.title.length > 55 ? '…' : '') + ' <span class="listing-arrow">↗</span></div>' +
+      '<div class="listing-details"><span>Qty: ' + l.quantity + '</span></div></div>' +
+      '<div style="font-family:Syne,sans-serif;font-size:12px;font-weight:700;color:var(--accent3);">' + price + '</div></div>';
+  }).join('') : '<div style="color:var(--muted);font-size:11px;padding:20px 0;text-align:center;">No active listings found.</div>';
+
+  document.querySelectorAll('#store-top-sellers .listing-item,#store-all-listings .listing-item').forEach(function(el) {
+    el.addEventListener('click', function() {
+      var u = el.getAttribute('data-url');
+      if (u) { if (window.electronAPI) window.electronAPI.openExternal(u); else window.open(u, '_blank'); }
+    });
+  });
+
+  var tipColors = {opportunity:'var(--accent3)',warning:'var(--accent5)',hot:'var(--accent)',growth:'var(--accent2)',seasonal:'var(--accent4)'};
+  var tipsEl = document.getElementById('store-tips');
+  if (data.tips && data.tips.length) {
+    tipsEl.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;">' +
+      data.tips.map(function(tip) {
+        var col = tipColors[tip.type] || 'var(--accent)';
+        var act = tip.actionUrl ? '<div style="margin-top:12px;"><button style="background:' + col + ';color:white;border:none;border-radius:6px;padding:6px 14px;font-size:10px;font-weight:600;cursor:pointer;" data-url="' + tip.actionUrl + '">' + tip.action + ' ↗</button></div>' : '';
+        return '<div class="tip-card" style="--tip-color:' + col + ';"><span class="tip-emoji">' + tip.icon + '</span><div class="tip-title">' + tip.title + '</div><div class="tip-body">' + tip.body + '</div>' + act + '</div>';
+      }).join('') + '</div>';
+    tipsEl.querySelectorAll('[data-url]').forEach(function(btn) {
+      btn.addEventListener('click', function() { var u = btn.getAttribute('data-url'); if (u) { if (window.electronAPI) window.electronAPI.openExternal(u); else window.open(u, '_blank'); } });
+    });
+  } else {
+    tipsEl.innerHTML = '<div style="color:var(--muted);font-size:11px;padding:20px 0;text-align:center;">No tips yet — try refreshing.</div>';
+  }
+  showStoreState('dashboard');
+}
+
+async function loadStore() {
+  showStoreState('loading');
+  try {
+    var result = await window.electronAPI.etsyFetchStore();
+    if (result.error) throw new Error(result.error);
+    renderStoreDashboard(result.data);
+  } catch(e) {
+    document.getElementById('store-error-msg').textContent = e.message;
+    showStoreState('error');
+  }
+}
+
+async function doLogin() {
+  var btn = document.getElementById('login-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinning">↻</span> Opening Etsy login...';
+  try {
+    var result = await window.electronAPI.etsyLogin();
+    if (result && result.error === 'NO_API_KEY') {
+      alert('No API key saved.\n\nGo to the Settings tab, paste your Etsy API keystring, click Save, then come back here.');
+      btn.disabled = false; btn.innerHTML = '<span style="font-size:18px;">🔑</span> Sign in with Etsy'; return;
+    }
+    if (result && result.error) throw new Error(result.error);
+    await loadStore();
+  } catch(e) {
+    alert('Login error: ' + e.message);
+    btn.disabled = false; btn.innerHTML = '<span style="font-size:18px;">🔑</span> Sign in with Etsy';
+  }
+}
+
+// ── Settings ───────────────────────────────────────────────────
+function setSettingsMsg(msg, color) {
+  var el = document.getElementById('settings-status-msg');
+  el.style.display = msg ? 'block' : 'none';
+  el.style.color = color || 'var(--accent3)';
+  el.textContent = msg;
+}
+
+async function refreshSettingsState() {
+  if (!window.electronAPI) return;
+  var res = await window.electronAPI.etsyGetApiKey();
+  var hasKey = res && res.key && res.key.length > 4;
+  var loggedIn = await window.electronAPI.etsyIsLoggedIn();
+  var statusEl = document.getElementById('settings-key-status');
+  if (loggedIn) {
+    statusEl.textContent = '✅ Connected';
+    statusEl.style.background = 'rgba(6,214,160,0.1)';
+    statusEl.style.color = 'var(--accent3)';
+    statusEl.style.borderColor = 'rgba(6,214,160,0.25)';
+    document.getElementById('settings-logout-btn').style.display = '';
+    document.getElementById('settings-login-btn').style.display = 'none';
+  } else if (hasKey) {
+    statusEl.textContent = '🔑 Key saved — not signed in';
+    statusEl.style.background = 'rgba(255,209,102,0.08)';
+    statusEl.style.color = 'var(--accent4)';
+    statusEl.style.borderColor = 'rgba(255,209,102,0.25)';
+    document.getElementById('settings-logout-btn').style.display = 'none';
+    document.getElementById('settings-login-btn').style.display = '';
+  } else {
+    statusEl.textContent = 'Not configured';
+    statusEl.style.background = 'rgba(239,71,111,0.08)';
+    statusEl.style.color = 'var(--accent5)';
+    statusEl.style.borderColor = 'rgba(239,71,111,0.2)';
+    document.getElementById('settings-logout-btn').style.display = 'none';
+    document.getElementById('settings-login-btn').style.display = '';
+  }
+  var input = document.getElementById('api-key-input');
+  if (hasKey && !input.dataset.dirty) { input.value = res.key; }
+}
+
+function initSettings() {
+  var vis = false;
+  document.getElementById('toggle-key-vis').onclick = function() {
+    vis = !vis;
+    document.getElementById('api-key-input').type = vis ? 'text' : 'password';
+    this.textContent = vis ? '🙈' : '👁️';
+  };
+  document.getElementById('api-key-input').addEventListener('input', function() {
+    this.dataset.dirty = '1';
+    this.style.borderColor = 'var(--accent4)';
+  });
+  document.getElementById('save-key-btn').onclick = async function() {
+    var key = document.getElementById('api-key-input').value.trim();
+    if (!key || key.length < 8) { setSettingsMsg('⚠️ Please paste a valid API keystring first.', 'var(--accent5)'); return; }
+    this.disabled = true; this.textContent = 'Saving...';
+    var res = await window.electronAPI.etsySaveApiKey(key);
+    this.disabled = false; this.textContent = '💾 Save API Key';
+    if (res && res.success) {
+      setSettingsMsg('✅ API key saved! Now click "Sign in to Etsy" to connect your shop.', 'var(--accent3)');
+      document.getElementById('api-key-input').style.borderColor = 'var(--accent3)';
+      document.getElementById('api-key-input').dataset.dirty = '';
+      await refreshSettingsState();
+    } else {
+      setSettingsMsg('❌ Error saving key: ' + (res && res.error ? res.error : 'unknown'), 'var(--accent5)');
+    }
+  };
+  document.getElementById('settings-login-btn').onclick = async function() {
+    var key = document.getElementById('api-key-input').value.trim();
+    if (key && key.length >= 8 && document.getElementById('api-key-input').dataset.dirty) {
+      await window.electronAPI.etsySaveApiKey(key);
+      document.getElementById('api-key-input').dataset.dirty = '';
+    }
+    this.disabled = true;
+    this.innerHTML = '<span class="spinning">↻</span> Opening browser...';
+    setSettingsMsg('🌐 Your browser will open — sign in to Etsy there, then come back here.', 'var(--accent4)');
+    try {
+      var res = await window.electronAPI.etsyLogin();
+      if (res && res.error === 'NO_API_KEY') {
+        setSettingsMsg('⚠️ Please save your API key first.', 'var(--accent5)');
+      } else if (res && res.error) {
+        throw new Error(res.error);
+      } else {
+        setSettingsMsg('✅ Signed in! Go to the 🏪 My Store tab.', 'var(--accent3)');
+        await refreshSettingsState();
+        switchPage('mystore');
+        loadStore();
+      }
+    } catch(e) { setSettingsMsg('❌ Login failed: ' + e.message, 'var(--accent5)'); }
+    this.disabled = false;
+    this.innerHTML = '<span>🛒</span> Sign in to Etsy';
+  };
+  document.getElementById('settings-logout-btn').onclick = async function() {
+    await window.electronAPI.etsyLogout();
+    setSettingsMsg('Signed out.', 'var(--muted)');
+    await refreshSettingsState();
+    showStoreState('login');
+  };
+  document.getElementById('settings-dev-link').onclick = function() {
+    var u = 'https://www.etsy.com/developers/register';
+    if (window.electronAPI) window.electronAPI.openExternal(u); else window.open(u, '_blank');
+  };
+  refreshSettingsState();
+}
+
+// ── Inventory System ──────────────────────────────────────────
+// ── Inventory + Printer Live Polling ─────────────────────────────────────────
+var invData   = { items: [], printers: [] };
+var invFilter = 'All';
+var invEditId = null;
+var invSaveTimer  = null;
+var invPollTimer  = null;
+var invLiveData   = {};   // keyed by printer id
+
+// ── Brand / model catalogue ───────────────────────────────────────────────────
+var BRAND_MODELS = {
+  bambu:    ['X1 Carbon','X1E','P1S','P1P','A1','A1 Mini','H2D','Other'],
+  creality: ['K1 Max','K1C','K1','Ender-3 V3','Ender-3 V3 KE','Sonic Pad','Nebula Pad','Other'],
+  elegoo:   ['Neptune 4 Pro','Neptune 4 Plus','Neptune 4 Max','Neptune 4','Centauri Carbon','Centauri Carbon 2','OrangeStorm Giga','Other'],
+  octoprint:['(any printer)'],
+  generic:  ['Klipper / Moonraker','Other'],
+};
+
+var BRAND_DEFAULTS = {
+  bambu:    { port: 8883,  protocol: 'Bambu MQTT + TLS' },
+  creality: { port: 7125,  protocol: 'Moonraker HTTP'   },
+  elegoo:   { port: 7125,  protocol: 'Moonraker HTTP'   },
+  octoprint:{ port: 80,    protocol: 'OctoPrint REST'   },
+  generic:  { port: 7125,  protocol: 'Moonraker HTTP'   },
+};
+
+var ELEGOO_CENTAURI_MODELS = ['centauri carbon','centauri carbon 2'];
+
+var catConfig = {
+  All:         { emoji: '📦', color: '#e8e8f0',  bg: 'rgba(232,232,240,0.08)', border: 'rgba(232,232,240,0.2)' },
+  Filament:    { emoji: '🧵', color: '#ff6b35',  bg: 'rgba(255,107,53,0.08)',  border: 'rgba(255,107,53,0.3)'  },
+  Resin:       { emoji: '🧪', color: '#7c3aed',  bg: 'rgba(124,58,237,0.08)', border: 'rgba(124,58,237,0.3)'  },
+  Material:    { emoji: '🪵', color: '#06d6a0',  bg: 'rgba(6,214,160,0.08)',  border: 'rgba(6,214,160,0.3)'   },
+  Consumable:  { emoji: '🔩', color: '#ffd166',  bg: 'rgba(255,209,102,0.08)',border: 'rgba(255,209,102,0.3)' },
+  Packaging:   { emoji: '📫', color: '#ef476f',  bg: 'rgba(239,71,111,0.08)', border: 'rgba(239,71,111,0.3)'  },
+  Tool:        { emoji: '🔧', color: '#a78bfa',  bg: 'rgba(167,139,250,0.08)',border: 'rgba(167,139,250,0.3)' },
+  Other:       { emoji: '📦', color: '#6b6b8a',  bg: 'rgba(107,107,138,0.08)',border: 'rgba(107,107,138,0.3)' },
+};
+
+var statusConfig = {
+  printing:    { label: '🟢 Printing',    cls: 'printing', color: '#06d6a0' },
+  preparing:   { label: '🔵 Preparing',   cls: 'printing', color: '#7c3aed' },
+  idle:        { label: '⚫ Idle',         cls: 'idle',     color: '#6b6b8a' },
+  paused:      { label: '🟡 Paused',      cls: 'idle',     color: '#ffd166' },
+  maintenance: { label: '🔧 Maintenance', cls: 'idle',     color: '#ef476f' },
+  complete:    { label: '✅ Complete',     cls: 'idle',     color: '#06d6a0' },
+  error:       { label: '🔴 Error',       cls: 'idle',     color: '#ef476f' },
+};
+
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+// ── Printer form helpers ──────────────────────────────────────────────────────
+
+function invUpdatePrinterForm() {
+  var brand = document.getElementById('inv-pm-brand').value;
+  var modelSel = document.getElementById('inv-pm-model');
+  var models = BRAND_MODELS[brand] || ['Other'];
+
+  // Rebuild model options
+  var currentModel = modelSel.value;
+  modelSel.innerHTML = models.map(function(m) {
+    return '<option value="' + m + '"' + (m === currentModel ? ' selected' : '') + '>' + m + '</option>';
+  }).join('');
+
+  // Show/hide brand-specific fields
+  var isBambu  = brand === 'bambu';
+  var isOcto   = brand === 'octoprint';
+  document.getElementById('inv-pm-bambu-fields').style.display = isBambu ? '' : 'none';
+  document.getElementById('inv-pm-octo-fields').style.display  = isOcto  ? '' : 'none';
+
+  // Update port placeholder and protocol badge
+  var def = BRAND_DEFAULTS[brand] || BRAND_DEFAULTS.generic;
+  var portEl = document.getElementById('inv-pm-port');
+  if (!portEl.value || portEl.dataset.wasAuto === 'true') {
+    portEl.value = def.port;
+    portEl.dataset.wasAuto = 'true';
+  }
+  document.getElementById('inv-pm-protocol-badge').textContent = '— ' + def.protocol;
+
+  // Elegoo Centauri uses SDCP on port 3030
+  var model = (modelSel.value || '').toLowerCase();
+  if (brand === 'elegoo' && ELEGOO_CENTAURI_MODELS.some(function(m) { return model.indexOf(m) >= 0; })) {
+    if (portEl.dataset.wasAuto === 'true') portEl.value = 3030;
+    document.getElementById('inv-pm-protocol-badge').textContent = '— Elegoo SDCP WebSocket';
+  }
+}
+
+// ── Load / Save ───────────────────────────────────────────────────────────────
+
+async function invLoad() {
+  if (window.electronAPI) {
+    try { invData = await window.electronAPI.inventoryLoad(); } catch(e) {}
+  }
+  if (!invData.items)    invData.items    = [];
+  if (!invData.printers) invData.printers = [];
+  invRender();
+  // Auto-poll on load if any printers have IPs
+  if (invData.printers.some(function(p) { return p.ip; })) {
+    setTimeout(invPollAll, 800);
+  }
+}
+
+async function invSave() {
+  if (window.electronAPI) {
+    await window.electronAPI.inventorySave(invData);
+  }
+  var el = document.getElementById('inv-save-status');
+  el.textContent = '✓ Saved ' + new Date().toLocaleTimeString();
+  clearTimeout(invSaveTimer);
+  invSaveTimer = setTimeout(function() { el.textContent = ''; }, 3000);
+}
+
+// ── Polling ───────────────────────────────────────────────────────────────────
+
+async function invPollAll() {
+  var printers = invData.printers.filter(function(p) { return p.ip; });
+  if (!printers.length) return;
+
+  // Mark cards as polling
+  printers.forEach(function(p) {
+    invLiveData[p.id] = { polling: true };
+  });
+  invRenderPrinters();
+
+  var results;
+  if (window.electronAPI && window.electronAPI.printersPoll) {
+    results = await window.electronAPI.printersPoll(printers);
+  } else {
+    results = printers.map(function(p) { return { id: p.id, online: false, error: 'No Electron API' }; });
+  }
+
+  if (Array.isArray(results)) {
+    results.forEach(function(r) {
+      if (r.id) invLiveData[r.id] = r;
+    });
+  }
+
+  invRenderPrinters();
+
+  // Schedule next poll in 30s
+  clearTimeout(invPollTimer);
+  invPollTimer = setTimeout(invPollAll, 30000);
+}
+
+function invPollOne(id) {
+  var p = invData.printers.find(function(x) { return x.id === id; });
+  if (!p) return;
+  invLiveData[id] = { polling: true };
+  invRenderPrinters();
+  if (window.electronAPI && window.electronAPI.printersPoll) {
+    window.electronAPI.printersPoll([p]).then(function(results) {
+      if (Array.isArray(results) && results[0]) invLiveData[id] = results[0];
+      else invLiveData[id] = { id: id, online: false, error: 'No result' };
+      invRenderPrinters();
+    });
+  }
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+
+function invRender() {
+  invRenderStats();
+  invRenderCatTabs();
+  invRenderTable();
+  invRenderPrinters();
+  invRenderLowBanner();
+}
+
+function invRenderStats() {
+  var items = invData.items;
+  var low = items.filter(function(i) { return parseFloat(i.qty) <= parseFloat(i.lowAt || 0) && parseFloat(i.lowAt) > 0; }).length;
+  var spools = items.filter(function(i) { return i.category === 'Filament'; })
+    .reduce(function(s, i) { return s + parseFloat(i.qty || 0); }, 0);
+  document.getElementById('inv-stat-total').textContent = items.length;
+  document.getElementById('inv-stat-low').textContent = low;
+  document.getElementById('inv-stat-spools').textContent = spools % 1 === 0 ? spools : spools.toFixed(1);
+  document.getElementById('inv-stat-printers').textContent = invData.printers.filter(function(p) { return p.status === 'printing'; }).length;
+}
+
+function invRenderCatTabs() {
+  var usedCats = ['All'].concat(
+    Object.keys(catConfig).filter(function(k) {
+      return k !== 'All' && invData.items.some(function(i) { return i.category === k; });
+    })
+  );
+  var el = document.getElementById('inv-cat-tabs');
+  el.innerHTML = usedCats.map(function(cat) {
+    var cfg = catConfig[cat] || catConfig.Other;
+    var count = cat === 'All' ? invData.items.length : invData.items.filter(function(i) { return i.category === cat; }).length;
+    return '<button class="inv-cat-btn' + (invFilter === cat ? ' active' : '') + '" data-cat="' + cat + '">' +
+      cfg.emoji + ' ' + cat + ' <span style="opacity:0.6;font-size:9px;">(' + count + ')</span></button>';
+  }).join('');
+  el.querySelectorAll('.inv-cat-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      invFilter = btn.getAttribute('data-cat');
+      invRenderCatTabs();
+      invRenderTable();
+    });
+  });
+}
+
+function invRenderTable() {
+  var search = (document.getElementById('inv-search').value || '').toLowerCase();
+  var items = invData.items.filter(function(i) {
+    var matchCat = invFilter === 'All' || i.category === invFilter;
+    var matchSearch = !search || i.name.toLowerCase().indexOf(search) >= 0 || (i.notes || '').toLowerCase().indexOf(search) >= 0;
+    return matchCat && matchSearch;
+  });
+
+  var empty = document.getElementById('inv-empty');
+  var tbody = document.getElementById('inv-tbody');
+
+  if (items.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = items.map(function(item) {
+    var cfg = catConfig[item.category] || catConfig.Other;
+    var qty = parseFloat(item.qty || 0);
+    var low = parseFloat(item.lowAt || 0);
+    var qtyClass = (low > 0 && qty <= low) ? 'low' : (low > 0 && qty <= low * 2 ? 'warn' : 'ok');
+    var qtyDisplay = qty % 1 === 0 ? qty : qty.toFixed(1);
+    return '<tr class="inv-row">' +
+      '<td style="text-align:center;font-size:16px;">' + cfg.emoji + '</td>' +
+      '<td><div class="inv-name">' + escHtml(item.name) + '</div></td>' +
+      '<td><span class="inv-cat-badge" style="background:' + cfg.bg + ';border-color:' + cfg.border + ';color:' + cfg.color + ';">' + item.category + '</span></td>' +
+      '<td><span class="inv-qty ' + qtyClass + '">' + qtyDisplay + '</span></td>' +
+      '<td style="color:var(--muted);font-size:11px;">' + escHtml(item.unit || '—') + '</td>' +
+      '<td style="color:var(--muted);font-size:11px;">' + (item.lowAt || '—') + '</td>' +
+      '<td style="color:var(--muted);font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(item.notes || '—') + '</td>' +
+      '<td><div class="inv-actions">' +
+        '<button class="inv-btn" onclick="invEditItem(\'' + item.id + '\')">✏️ Edit</button>' +
+        '<button class="inv-btn" onclick="invAdjustQty(\'' + item.id + '\', -1)">−</button>' +
+        '<button class="inv-btn" onclick="invAdjustQty(\'' + item.id + '\', 1)">+</button>' +
+        '<button class="inv-btn danger" onclick="invDeleteItem(\'' + item.id + '\')">🗑</button>' +
+      '</div></td>' +
+    '</tr>';
+  }).join('');
+}
+
+function fmtTime(seconds) {
+  if (!seconds && seconds !== 0) return '—';
+  var h = Math.floor(seconds / 3600);
+  var m = Math.floor((seconds % 3600) / 60);
+  if (h > 0) return h + 'h ' + m + 'm';
+  return m + 'm';
+}
+
+function invRenderPrinters() {
+  var grid  = document.getElementById('inv-printer-grid');
+  var empty = document.getElementById('inv-printer-empty');
+
+  if (!invData.printers.length) {
+    grid.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  grid.innerHTML = invData.printers.map(function(p) {
+    var sc     = statusConfig[p.status] || statusConfig.idle;
+    var live   = invLiveData[p.id] || {};
+    var pct    = Math.max(0, Math.min(100, parseInt(p.pct || 0)));
+    var cardCls = p.status === 'printing' ? 'active-printer' : 'idle-printer';
+    var brandEmoji = { bambu:'🐼', creality:'🔷', elegoo:'🟠', octoprint:'🐙', generic:'⚙️' };
+    var bEmoji = brandEmoji[p.brand] || '🖨️';
+
+    // If we have live data, override status and material %
+    var displayStatus = sc.label;
+    var liveProgress  = null;
+    var hasLive       = live.online || live.polling;
+
+    // Online dot
+    var dotCls = live.polling ? 'polling' : (live.online ? 'online' : (p.ip ? 'offline' : 'offline'));
+
+    if (live.polling) {
+      displayStatus = '<span style="color:var(--accent4);">⏳ Polling…</span>';
+    } else if (live.online) {
+      var liveStatusMap = {
+        printing:'🟢 Printing', paused:'🟡 Paused', idle:'⚫ Idle',
+        complete:'✅ Complete', error:'🔴 Error', preparing:'🔵 Preparing',
+      };
+      displayStatus = liveStatusMap[live.status] || live.status || sc.label;
+      liveProgress  = live.progress != null ? live.progress : null;
+    } else if (live.error && p.ip) {
+      displayStatus = '<span style="color:var(--accent5);">🔴 Offline</span>';
+    }
+
+    // Material gauge — use live AMS data for Bambu if available, else manual pct
+    var gaugeUsePct = pct;
+    if (live.online && live.ams_trays && live.ams_trays.length) {
+      // show AMS swatches instead
+    } else if (live.online && live.vt_tray && live.vt_tray.remain >= 0) {
+      gaugeUsePct = live.vt_tray.remain;
+    }
+    var gaugeColor = gaugeUsePct > 50 ? '#06d6a0' : gaugeUsePct > 20 ? '#ffd166' : '#ef476f';
+
+    // Job display
+    var jobName = live.online && live.job ? live.job : (p.job || '');
+
+    var html = '<div class="printer-card ' + cardCls + '" style="cursor:pointer;" onclick="invEditPrinter(\'' + p.id + '\')">';
+
+    // Header row
+    html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;">';
+    html +=   '<div>';
+    html +=     '<div class="printer-name">' + bEmoji + ' ' + escHtml(p.name) + '</div>';
+    html +=     '<div class="printer-status ' + sc.cls + '" style="display:flex;align-items:center;">';
+    html +=       '<span class="printer-online-dot ' + dotCls + '"></span>' + displayStatus;
+    html +=     '</div>';
+    html +=   '</div>';
+    html +=   '<div style="text-align:right;">';
+    if (p.model) html += '<div style="font-size:9px;color:var(--muted);font-family:DM Mono,monospace;">' + escHtml(p.model) + '</div>';
+    if (p.ip)    html += '<div style="font-size:9px;color:var(--muted);font-family:DM Mono,monospace;opacity:0.5;">' + escHtml(p.ip) + '</div>';
+    html +=   '</div>';
+    html += '</div>';
+
+    // Job name
+    if (jobName) {
+      html += '<div style="font-size:10px;color:var(--muted);margin-top:8px;padding:5px 9px;background:var(--surface);border-radius:6px;font-family:Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🛠 ' + escHtml(jobName) + '</div>';
+    }
+
+    // Live print progress bar (if printing and % available)
+    if (live.online && live.status === 'printing' && liveProgress != null) {
+      var etaStr = fmtTime(live.eta_seconds);
+      var layerStr = (live.layer && live.total_layers) ? ' · L' + live.layer + '/' + live.total_layers : '';
+      html += '<div class="printer-progress-bar">';
+      html +=   '<div class="printer-progress-label">';
+      html +=     '<span>' + liveProgress + '% complete' + layerStr + '</span>';
+      html +=     '<span style="color:var(--muted);">ETA ' + etaStr + '</span>';
+      html +=   '</div>';
+      html +=   '<div class="printer-progress-track"><div class="printer-progress-fill" style="width:' + liveProgress + '%;"></div></div>';
+      html += '</div>';
+    }
+
+    // Temp chips
+    if (live.online && (live.nozzle_temp || live.bed_temp)) {
+      html += '<div class="printer-live-row">';
+      if (live.nozzle_temp != null) {
+        html += '<div class="printer-live-chip"><span class="chip-label">NOZZLE</span><span class="chip-val">' + live.nozzle_temp + '°C';
+        if (live.nozzle_target) html += '<span style="color:var(--muted);font-weight:400;">/' + live.nozzle_target + '</span>';
+        html += '</span></div>';
+      }
+      if (live.bed_temp != null) {
+        html += '<div class="printer-live-chip"><span class="chip-label">BED</span><span class="chip-val">' + live.bed_temp + '°C';
+        if (live.bed_target) html += '<span style="color:var(--muted);font-weight:400;">/' + live.bed_target + '</span>';
+        html += '</span></div>';
+      }
+      html += '</div>';
+    }
+
+    // AMS tray swatches (Bambu)
+    if (live.online && live.ams_trays && live.ams_trays.length) {
+      html += '<div class="printer-ams-row">';
+      live.ams_trays.forEach(function(t) {
+        html += '<div class="ams-swatch" style="background:' + (t.color || '#fff') + ';" title="' + escHtml(t.slot + ': ' + t.type) + '">';
+        if (t.remain >= 0) html += Math.round(t.remain);
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    // Manual material gauge (when no live AMS)
+    if (!live.ams_trays || !live.ams_trays.length) {
+      var matLabel = p.mat || 'Material';
+      if (p.color) matLabel += ' · ' + p.color;
+      html += '<div class="material-gauge-wrap">';
+      html +=   '<div class="material-gauge-label">';
+      html +=     '<span class="material-gauge-name">' + escHtml(matLabel) + '</span>';
+      html +=     '<span class="material-gauge-pct" style="color:' + gaugeColor + ';">' + gaugeUsePct + '%</span>';
+      html +=   '</div>';
+      html +=   '<div class="gauge-track"><div class="gauge-fill" style="background:' + gaugeColor + ';width:' + gaugeUsePct + '%;"></div></div>';
+      html += '</div>';
+    }
+
+    // Error message
+    if (live.error && !live.polling && !live.online && p.ip) {
+      html += '<div class="printer-error-msg">⚠ ' + escHtml(live.error) + '</div>';
+    }
+
+    // Poll button
+    if (p.ip) {
+      html += '<button class="printer-poll-btn" onclick="event.stopPropagation();invPollOne(\'' + p.id + '\')">' +
+              (live.polling ? '⏳ Polling…' : '⟳ Refresh Live Data') + '</button>';
+    }
+
+    html += '</div>';
+    return html;
+  }).join('');
+}
+
+function invRenderLowBanner() {
+  var low = invData.items.filter(function(i) { return parseFloat(i.qty) <= parseFloat(i.lowAt || 0) && parseFloat(i.lowAt) > 0; });
+  var el = document.getElementById('inv-low-banner');
+  if (!low.length) { el.classList.remove('visible'); return; }
+  el.classList.add('visible');
+  el.innerHTML = '<strong>⚠️ Low Stock Alert:</strong> ' + low.map(function(i) { return escHtml(i.name) + ' (' + i.qty + ' ' + (i.unit || '') + ')'; }).join(' &nbsp;·&nbsp; ');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function invAdjustQty(id, delta) {
+  var item = invData.items.find(function(i) { return i.id === id; });
+  if (!item) return;
+  var newQty = Math.max(0, parseFloat(item.qty || 0) + delta);
+  item.qty = newQty % 1 === 0 ? newQty : parseFloat(newQty.toFixed(2));
+  invSave();
+  invRender();
+}
+
+function invEditItem(id) {
+  var item = invData.items.find(function(i) { return i.id === id; });
+  if (!item) return;
+  invEditId = id;
+  document.getElementById('inv-modal-title').textContent = 'Edit Item';
+  document.getElementById('inv-m-id').value      = id;
+  document.getElementById('inv-m-name').value    = item.name || '';
+  document.getElementById('inv-m-cat').value     = item.category || 'Filament';
+  document.getElementById('inv-m-unit').value    = item.unit || '';
+  document.getElementById('inv-m-qty').value     = item.qty || '';
+  document.getElementById('inv-m-low').value     = item.lowAt || '';
+  document.getElementById('inv-m-notes').value   = item.notes || '';
+  document.getElementById('inv-modal-overlay').classList.add('open');
+}
+
+function invDeleteItem(id) {
+  invData.items = invData.items.filter(function(i) { return i.id !== id; });
+  invSave();
+  invRender();
+}
+
+function invEditPrinter(id) {
+  var p = invData.printers.find(function(x) { return x.id === id; });
+  if (!p) return;
+  document.getElementById('inv-pm-title').textContent      = 'Edit Printer';
+  document.getElementById('inv-pm-id').value               = id;
+  document.getElementById('inv-pm-name').value             = p.name  || '';
+  document.getElementById('inv-pm-brand').value            = p.brand || 'bambu';
+  document.getElementById('inv-pm-status').value           = p.status || 'idle';
+  document.getElementById('inv-pm-ip').value               = p.ip    || '';
+  document.getElementById('inv-pm-port').value             = p.port  || '';
+  document.getElementById('inv-pm-port').dataset.wasAuto   = p.port ? 'false' : 'true';
+  document.getElementById('inv-pm-serial').value           = p.serial || '';
+  document.getElementById('inv-pm-access-code').value      = p.accessCode || '';
+  document.getElementById('inv-pm-apikey').value           = p.apiKey || '';
+  document.getElementById('inv-pm-mat').value              = p.mat   || '';
+  document.getElementById('inv-pm-color').value            = p.color || '';
+  document.getElementById('inv-pm-pct').value              = p.pct   || '';
+  document.getElementById('inv-pm-job').value              = p.job   || '';
+  document.getElementById('inv-pm-delete').style.display   = '';
+  invUpdatePrinterForm();
+  // Set model after brand models are populated
+  document.getElementById('inv-pm-model').value = p.model || '';
+  document.getElementById('inv-printer-modal-overlay').style.display = 'flex';
+}
+
+function initInventory() {
+  // Add item button
+  document.getElementById('inv-add-btn').onclick = function() {
+    invEditId = null;
+    document.getElementById('inv-modal-title').textContent = 'Add Item';
+    ['inv-m-id','inv-m-name','inv-m-unit','inv-m-qty','inv-m-low','inv-m-notes'].forEach(function(id) {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('inv-m-cat').value = 'Filament';
+    document.getElementById('inv-modal-overlay').classList.add('open');
+    setTimeout(function() { document.getElementById('inv-m-name').focus(); }, 50);
+  };
+
+  document.getElementById('inv-modal-save').onclick = function() {
+    var name = document.getElementById('inv-m-name').value.trim();
+    if (!name) { document.getElementById('inv-m-name').style.borderColor = 'var(--accent5)'; return; }
+    var id = document.getElementById('inv-m-id').value || genId();
+    var item = {
+      id: id,
+      name: name,
+      category: document.getElementById('inv-m-cat').value,
+      unit:  document.getElementById('inv-m-unit').value.trim(),
+      qty:   parseFloat(document.getElementById('inv-m-qty').value)  || 0,
+      lowAt: parseFloat(document.getElementById('inv-m-low').value)  || 0,
+      notes: document.getElementById('inv-m-notes').value.trim(),
+    };
+    var idx = invData.items.findIndex(function(i) { return i.id === id; });
+    if (idx >= 0) invData.items[idx] = item; else invData.items.push(item);
+    document.getElementById('inv-modal-overlay').classList.remove('open');
+    invSave(); invRender();
+  };
+
+  document.getElementById('inv-modal-cancel').onclick = function() {
+    document.getElementById('inv-modal-overlay').classList.remove('open');
+  };
+  document.getElementById('inv-modal-overlay').addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+
+  // Printer modal
+  document.getElementById('inv-add-printer-btn').onclick = function() {
+    document.getElementById('inv-pm-title').textContent = 'Add Printer';
+    ['inv-pm-id','inv-pm-name','inv-pm-ip','inv-pm-port','inv-pm-serial','inv-pm-access-code',
+     'inv-pm-apikey','inv-pm-mat','inv-pm-color','inv-pm-pct','inv-pm-job'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) { el.value = ''; if (el.dataset) el.dataset.wasAuto = 'true'; }
+    });
+    document.getElementById('inv-pm-brand').value  = 'bambu';
+    document.getElementById('inv-pm-status').value = 'idle';
+    document.getElementById('inv-pm-delete').style.display = 'none';
+    invUpdatePrinterForm();
+    document.getElementById('inv-printer-modal-overlay').style.display = 'flex';
+    setTimeout(function() { document.getElementById('inv-pm-name').focus(); }, 50);
+  };
+
+  document.getElementById('inv-pm-save').onclick = function() {
+    var name = document.getElementById('inv-pm-name').value.trim();
+    if (!name) { document.getElementById('inv-pm-name').style.borderColor = 'var(--accent5)'; return; }
+    var id = document.getElementById('inv-pm-id').value || genId();
+    var p = {
+      id:         id,
+      name:       name,
+      brand:      document.getElementById('inv-pm-brand').value,
+      model:      document.getElementById('inv-pm-model').value,
+      status:     document.getElementById('inv-pm-status').value,
+      ip:         document.getElementById('inv-pm-ip').value.trim(),
+      port:       parseInt(document.getElementById('inv-pm-port').value) || null,
+      serial:     document.getElementById('inv-pm-serial').value.trim(),
+      accessCode: document.getElementById('inv-pm-access-code').value.trim(),
+      apiKey:     document.getElementById('inv-pm-apikey').value.trim(),
+      mat:        document.getElementById('inv-pm-mat').value.trim(),
+      color:      document.getElementById('inv-pm-color').value.trim(),
+      pct:        parseInt(document.getElementById('inv-pm-pct').value) || 0,
+      job:        document.getElementById('inv-pm-job').value.trim(),
+    };
+    var idx = invData.printers.findIndex(function(x) { return x.id === id; });
+    if (idx >= 0) invData.printers[idx] = p; else invData.printers.push(p);
+    document.getElementById('inv-printer-modal-overlay').style.display = 'none';
+    invSave(); invRender();
+    // Auto-poll this printer if it has an IP
+    if (p.ip) setTimeout(function() { invPollOne(p.id); }, 300);
+  };
+
+  document.getElementById('inv-pm-delete').onclick = function() {
+    var id = document.getElementById('inv-pm-id').value;
+    invData.printers = invData.printers.filter(function(p) { return p.id !== id; });
+    delete invLiveData[id];
+    document.getElementById('inv-printer-modal-overlay').style.display = 'none';
+    invSave(); invRender();
+  };
+
+  document.getElementById('inv-pm-cancel').onclick = function() {
+    document.getElementById('inv-printer-modal-overlay').style.display = 'none';
+  };
+  document.getElementById('inv-printer-modal-overlay').addEventListener('click', function(e) {
+    if (e.target === this) this.style.display = 'none';
+  });
+
+  // Search
+  document.getElementById('inv-search').addEventListener('input', function() {
+    invFilter = 'All'; invRenderCatTabs(); invRenderTable();
+  });
+
+  // Add refresh-all button to printer panel header (injected at runtime)
+  var printerPanelTag = document.querySelector('#inv-printer-panel .panel-tag');
+  if (printerPanelTag) {
+    var pollAllBtn = document.createElement('button');
+    pollAllBtn.className = 'printer-poll-btn';
+    pollAllBtn.style.marginTop = '0';
+    pollAllBtn.style.marginLeft = '10px';
+    pollAllBtn.textContent = '⟳ Poll All';
+    pollAllBtn.onclick = invPollAll;
+    printerPanelTag.parentNode.insertBefore(pollAllBtn, printerPanelTag.nextSibling);
+  }
+
+  invLoad();
+}
+
+// ── Init ──────────────────────────────────────────────────────
+window.onload = function() {
+  document.getElementById('btn-min').onclick = function() { if (window.electronAPI) window.electronAPI.minimize(); };
+  document.getElementById('btn-max').onclick = function() { if (window.electronAPI) window.electronAPI.maximize(); };
+  document.getElementById('btn-close').onclick = function() { if (window.electronAPI) window.electronAPI.close(); };
+
+  document.querySelectorAll('.nav-tab').forEach(function(tab) {
+    tab.addEventListener('click', function() { switchPage(tab.getAttribute('data-page')); });
+  });
+
+  document.getElementById('refresh-btn').onclick = function() {
+    if (isFetching) return;
+    document.getElementById('error-banner').style.display = 'none';
+    setFetching(true);
+    if (window.electronAPI) window.electronAPI.refreshData();
+  };
+
+  document.getElementById('login-btn').onclick = doLogin;
+  document.getElementById('etsy-dev-link').onclick = function() {
+    var u = 'https://www.etsy.com/developers/register';
+    if (window.electronAPI) window.electronAPI.openExternal(u); else window.open(u, '_blank');
+  };
+  document.getElementById('store-refresh-btn').onclick = loadStore;
+  document.getElementById('logout-btn').onclick = async function() {
+    if (window.electronAPI) await window.electronAPI.etsyLogout();
+    showStoreState('login');
+  };
+  document.getElementById('store-retry-btn').onclick = loadStore;
+
+  document.querySelector('[data-page="mystore"]').addEventListener('click', async function() {
+    if (!window.electronAPI) { showStoreState('login'); return; }
+    var loggedIn = await window.electronAPI.etsyIsLoggedIn();
+    if (loggedIn) loadStore(); else showStoreState('login');
+  });
+
+  document.querySelector('[data-page="settings"]').addEventListener('click', function() {
+    refreshSettingsState();
+  });
+
+  initSettings();
+  initInventory();
+  buildPricingTable();
+  buildPlatformList();
+  buildSeasonGrid();
+  buildListings();
+
+  // Render cached data immediately
+  renderData(fallbackData);
+
+  if (window.electronAPI) {
+    window.electronAPI.onTrendsLoading(function(loading) { setFetching(loading); });
+    window.electronAPI.onTrendsData(function(data) {
+      setFetching(false);
+      document.getElementById('error-banner').style.display = 'none';
+      renderData(data);
+      if (data.warning) {
+        document.getElementById('error-banner').style.display = 'block';
+        document.getElementById('error-text').textContent = data.warning;
+      }
+    });
+    window.electronAPI.onTrendsError(function(err) {
+      setFetching(false);
+      document.getElementById('error-banner').style.display = 'block';
+      document.getElementById('error-text').textContent = err;
+      renderData(fallbackData);
+    });
+    window.electronAPI.onTrendsStatus(function(status) {
+      var el = document.getElementById('loading-status');
+      if (el) el.textContent = status;
+    });
+  } else {
+    setFetching(false);
+  }
+};
+</script>
+</body>
+</html>

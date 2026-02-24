@@ -1,0 +1,10 @@
+node_modules/
+dist/
+src/python/dist/
+src/python/build/
+src/python/__pycache__/
+src/python/*.spec
+src/config.json
+*.log
+.DS_Store
+Thumbs.db
